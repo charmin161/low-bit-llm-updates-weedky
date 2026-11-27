@@ -1809,6 +1809,312 @@
       "open_questions": [
         "跟踪正式发布、完整质量与端到端测量；无新证据不重报"
       ]
+    },
+    {
+      "topic_id": "20261127-ds-subchannel",
+      "category": "train",
+      "vendor_or_framework": "DeepSpeed",
+      "title": "重点推荐：前向与两类梯度 GEMM 可分别选择 FP8／INT8",
+      "status": "已合入主分支",
+      "event_date": "2026-11-25",
+      "canonical_sources": [
+        "https://github.com/deepspeedai/DeepSpeed/commit/58ffcb5fb946dbd679bda048e802afcee0d629a3"
+      ],
+      "last_verified_at": "2026-11-27T00:05:17.748810+00:00",
+      "last_reported_at": "train/20261127.md#ds-subchannel",
+      "core_conclusion": "DeepSpeed 新增默认关闭的 subchannel 量化训练配置，覆盖 nn.Linear 与 AutoEP grouped experts。前向、输入梯度和权重梯度可独立选择 E4M3、E5M2、INT8 或原精度；分块模式沿 GEMM 的归约维保存 FP32 scale，权重梯度的分块在每个 expert 边界重新开始。可选 Hadamard 在寄存器内分散 outlier，反向默认使用随机舍入，避免把误差配置强行绑定到前向。\n\n这次升级的价值是把数值配方与实际 Triton kernel 接通。作者在四张 H200 上报告，逐行 FP8 模式训练 Qwen2.5-32B 的单步速度为 BF16 的 1.21 倍；分块模式则慢于 BF16。参数、梯度和 optimizer state 仍保留原精度，因此不能声称降低模型驻留显存。AutoTP 与 PipelineModule 尚不支持，非受支持设备可能走 FP32 模拟量化参考实现。",
+      "open_questions": [
+        "跟踪正式发布、更多端到端测量和跨配置验证；无新增证据不重报"
+      ]
+    },
+    {
+      "topic_id": "20261127-te-grouped",
+      "category": "train",
+      "vendor_or_framework": "Transformer Engine",
+      "title": "NVFP4 grouped MLP 补齐 CuTe DSL GEMM 路径",
+      "status": "已合入主分支",
+      "event_date": "2026-11-22",
+      "canonical_sources": [
+        "https://github.com/NVIDIA/TransformerEngine/commit/e8356c04cb8cb3204664ca2b5ec0e16c159164e9"
+      ],
+      "last_verified_at": "2026-11-27T00:05:17.748810+00:00",
+      "last_reported_at": "train/20261127.md#te-grouped",
+      "core_conclusion": "此前 fused grouped MLP 中，NVFP4 的 FC2 forward 和 FC1 input-gradient 仍使用 cuBLAS，其余 grouped GEMM 已转到 CuTe DSL。本周补齐这两条路径，按 cuDNN canonical layout 传递数据和 scale，并通过配对全局 scale 设置 GEMM alpha，减少不同后端之间的布局约定分歧。\n\n支持条件满足时，NVFP4 的 grouped GEMM 默认统一走 CuTe DSL；所需 cuDNN frontend 至少为 1.32.1，否则回退 cuBLAS。新增开关也允许将无融合 activation 的 GEMM 切回 cuBLAS，测试覆盖两种后端、不同 activation 和分组数量。单组 dense 特例保持原路径，NVFP4 的 single_grouped_weight 组合仍不支持。这里是执行后端完善，尚无完整训练吞吐结论。",
+      "open_questions": [
+        "跟踪正式发布、更多端到端测量和跨配置验证；无新增证据不重报"
+      ]
+    },
+    {
+      "topic_id": "20261127-megatron-ce",
+      "category": "train",
+      "vendor_or_framework": "Megatron-LM",
+      "title": "交叉熵直接交付 MXFP8 logits 梯度",
+      "status": "已合入主分支",
+      "event_date": "2026-11-24",
+      "canonical_sources": [
+        "https://github.com/NVIDIA/Megatron-LM/commit/591c3ee3ae06a556748669482f70ebf29d2b5bd7"
+      ],
+      "last_verified_at": "2026-11-27T00:05:17.748810+00:00",
+      "last_reported_at": "train/20261127.md#megatron-ce",
+      "core_conclusion": "新选项让 TE fused cross entropy 的 backward 输出 MXFP8 梯度，供 MXFP8 LM head 直接消费，避免输出层再次执行同样的量化。梯度格式随训练配置选择 E4M3 或 E5M2，目标是保持原有量化字节和数值语义，同时减少中间转换。\n\n该选项默认关闭，要求启用 MXFP8 output projection，并使用支持 grad_quantizer 的 TE。TP 为 1、BF16 logits 且 token 与 vocabulary 维度满足对齐时，可从 loss kernel 直接写低精度梯度；其他情况仍可能先生成 BF16 再量化。MuP 的 logits scaling 会打断这条直接衔接，因此被拒绝。新增测试检查梯度和重复执行一致性，尚未给出完整训练作业的加速测量。",
+      "open_questions": [
+        "跟踪正式发布、更多端到端测量和跨配置验证；无新增证据不重报"
+      ]
+    },
+    {
+      "topic_id": "20261127-ploq",
+      "category": "inference",
+      "vendor_or_framework": "论文与方法推荐",
+      "title": "重点推荐：PLoQ 按 prompt 保护 activation 的主方向",
+      "status": "论文 v1",
+      "event_date": "2026-11-20",
+      "canonical_sources": [
+        "https://arxiv.org/html/2611.27092v1"
+      ],
+      "last_verified_at": "2026-11-27T00:05:17.748810+00:00",
+      "last_reported_at": "inference/20261127.md#ploq",
+      "core_conclusion": "PLoQ（A Prompt-Specific Low-Rank Basis for 4-bit Quantization of LLM Activations）针对离线校准子空间无法适应每个 prompt 的问题。在 prefill 中抽取分散的 activation 行，用随机化低秩估计提取该 prompt 的主要方向；这些分量独立量化，剩余部分再压到四比特，并在 GEMM 内重建。decode 复用已估计的基，不必每个 token 重新分解，也无需把变换折进权重。\n\n作者在六个 Llama、Qwen 模型上与相同平均位宽的 mixed-precision 方法比较，报告 perplexity 恢复改善。它保留部分高精度通道并额外管理低秩信息，不能概括成所有 activation 都是纯四比特。基估计和融合计算有开销，且 prompt 内分布变化仍受固定基约束；论文结果不等于主流 serving 框架已默认支持。",
+      "open_questions": [
+        "跟踪正式发布、更多端到端测量和跨配置验证；无新增证据不重报"
+      ]
+    },
+    {
+      "topic_id": "20261127-midmax",
+      "category": "inference",
+      "vendor_or_framework": "论文与方法推荐",
+      "title": "MXFP4 配方研究：rotation、PTQ 与 scale 不能独立选择",
+      "status": "论文 v1",
+      "event_date": "2026-11-25",
+      "canonical_sources": [
+        "https://arxiv.org/abs/2611.32873"
+      ],
+      "last_verified_at": "2026-11-27T00:05:17.748810+00:00",
+      "last_reported_at": "inference/20261127.md#midmax",
+      "core_conclusion": "《MXFP4 for LLM Inference: Complementary Post-Training Quantization Techniques and Their Interactions》在六个模型和三种 microscaling 格式上联合比较 Hadamard rotation、误差补偿 PTQ 与 scale 选择。结果指出，MXFP4 从 rotation 和误差补偿中受益较明显，而 NVFP4 的更细 scale 已吸收部分块内变化，因此相同配方的收益不能直接搬过去。\n\n作者提出无需校准的 Midmax，针对 power-of-two block scale 的 clipping 误差改进缩放选择，并考察 MXFP6 activation 配 MXFP4 weight 的精度折中。额外加入 per-tensor macroscale 并未普遍改善 MXFP4，说明全局缩放不能替代对 E8M0 block scale 的处理。推荐关注其配方交互分析；这是一项精度研究，不能据此推出相同位宽在所有硬件上的速度排名。",
+      "open_questions": [
+        "跟踪正式发布、更多端到端测量和跨配置验证；无新增证据不重报"
+      ]
+    },
+    {
+      "topic_id": "20261127-loomkv",
+      "category": "inference",
+      "vendor_or_framework": "论文与方法推荐",
+      "title": "LoomKV：把无损 KV 压缩延伸到设备内存池",
+      "status": "论文原型",
+      "event_date": "2026-11-25",
+      "canonical_sources": [
+        "https://arxiv.org/abs/2611.32954"
+      ],
+      "last_verified_at": "2026-11-27T00:05:17.748810+00:00",
+      "last_reported_at": "inference/20261127.md#loomkv",
+      "core_conclusion": "LoomKV 利用 KV 数值分布中的冗余，对 BF16 高字节建立按 head 校准的两级编码，保留可精确恢复的数据，而非降低原有数值精度。tier 模式把变长记录写入主机或 SSD，读取时直接解压到分散的 GPU page；pool 模式进一步用 FragPack 在 GPU 内组织变长记录，让融合 decode attention 原地消费压缩内容。\n\n论文报告九个模型的 BF16 KV 平均存储约为原始大小的 0.71，FP8 KV 也仍有压缩空间。收益主要来自缓存容量临界点：保留更多 prefix 或容纳更多长请求，容量原本充足时未必更快。tier 模式的字节精确恢复与 pool attention 的数值精度保证需要分开理解，后者不等于整个 attention 与任意基线逐位一致。当前证据来自作者的 LMCache／vLLM 原型。",
+      "open_questions": [
+        "跟踪正式发布、更多端到端测量和跨配置验证；无新增证据不重报"
+      ]
+    },
+    {
+      "topic_id": "20261127-vllm-mi300",
+      "category": "inference",
+      "vendor_or_framework": "vLLM",
+      "title": "重点推荐：MI300 系列无需展开全部 MXFP8 expert 权重",
+      "status": "已合入主分支",
+      "event_date": "2026-11-21",
+      "canonical_sources": [
+        "https://github.com/vllm-project/vllm/pull/61214"
+      ],
+      "last_verified_at": "2026-11-27T00:05:17.748810+00:00",
+      "last_reported_at": "inference/20261127.md#vllm-mi300",
+      "core_conclusion": "新 AITER Triton MoE backend 让 MI300X／MI325X 保留 MXFP8 expert 权重，替代原先将其全部展开成 BF16 的 EMULATION 路径。gfx942 没有 MI350 的原生 block-scale 矩阵指令，但可以逐个 32 元素块执行 FP8 dot，再将块 scale 应用于结果。加载时还通过调整 scale 指数，衔接 checkpoint 的 E4M3FN 与硬件 E4M3FNUZ 数值解释。\n\n作者在 MI325X、Hy4-preview-FP8、TP8 上测得每卡模型占用从约 196 GiB 降至 109 GiB，留下更多 KV cache 空间；这比单纯宣称“支持 MXFP8”更有部署意义。满足条件时自动选用，依赖对应 AITER 支持。它是原生 FP8 运算配软件分块缩放，并非让旧硬件获得原生 MXFP8 指令；其他 checkpoint 仍可能更适合 per-channel FP8。",
+      "open_questions": [
+        "跟踪正式发布、更多端到端测量和跨配置验证；无新增证据不重报"
+      ]
+    },
+    {
+      "topic_id": "20261127-ascend-int8",
+      "category": "inference",
+      "vendor_or_framework": "SGLang",
+      "title": "昇腾 A2：INT8 MLA cache 接通 packed-record 路径",
+      "status": "已合入主分支",
+      "event_date": "2026-11-26",
+      "canonical_sources": [
+        "https://github.com/sgl-project/sglang/commit/385262cabbae1ce315ce0576e0219b4e56f29288"
+      ],
+      "last_verified_at": "2026-11-27T00:05:17.748810+00:00",
+      "last_reported_at": "inference/20261127.md#ascend-int8",
+      "core_conclusion": "针对没有 FP8 KV cache 的昇腾 A2，新配置将 DSA 模型的 latent KV 存成 INT8，并保留 BF16 RoPE 和每 128 元素一个 FP32 scale，由 NPU sparse attention 直接读取 packed record。512-rank latent 的每层每 token 记录从 BF16 的 1152 字节变成 656 字节，压缩幅度不能只按 16→8 bit 计算。\n\n最终合入版已支持 speculative draft、prefill context parallelism 和 HiCache，区别于早期 PR 描述。indexer 默认仍为 BF16，可另选 INT8，但后者有自己的限制，包括不能搭配 HiCache。主 KV 路径要求 BF16 query 与 64 维 RoPE，不支持 DCP 大于 1 和 sparse KV offload。当前新增的是可选择的缓存执行路径，未提供足以概括所有长上下文配置的端到端延迟测量。",
+      "open_questions": [
+        "跟踪正式发布、更多端到端测量和跨配置验证；无新增证据不重报"
+      ]
+    },
+    {
+      "topic_id": "20261127-sglang-pd",
+      "category": "inference",
+      "vendor_or_framework": "SGLang",
+      "title": "NVFP4 page-row KV 支持不同 attention TP 之间传输",
+      "status": "已合入主分支",
+      "event_date": "2026-11-26",
+      "canonical_sources": [
+        "https://github.com/sgl-project/sglang/commit/d5101d1719647c5d2585ed3454d6c7633b33d312"
+      ],
+      "last_verified_at": "2026-11-27T00:05:17.748810+00:00",
+      "last_reported_at": "inference/20261127.md#sglang-pd",
+      "core_conclusion": "prefill 和 decode 采用不同 attention TP 时，同一 KV page 在两端对应的 head 分片并不相同。新路径按 page row 切分主 KV 的 head，把 NVFP4 布局连同传输约定衔接起来；对复制的 index K 则由指定 prefill rank 发送，避免每个分片重复搬运。\n\n这使 attention TP2 的 prefill 可以向 attention TP1 的 decode 交付缓存，便于两阶段分别选择并行布局。draft KV 在无须保留完整 radix cache 的情况下只发送 sliding-window 尾部及必要页边界，降低无效传输；启用对应缓存复用时仍发送完整 draft page。它扩展的是特定 page-row 格式的 P/D 适配，不能推断所有量化 KV layout 均支持任意 TP 组合，也没有统一服务吞吐结论。",
+      "open_questions": [
+        "跟踪正式发布、更多端到端测量和跨配置验证；无新增证据不重报"
+      ]
+    },
+    {
+      "topic_id": "20261127-gptq-fused",
+      "category": "inference",
+      "vendor_or_framework": "ModelOpt",
+      "title": "NVFP4 GPTQ 默认使用融合更新",
+      "status": "已合入主分支",
+      "event_date": "2026-11-21",
+      "canonical_sources": [
+        "https://github.com/NVIDIA/Model-Optimizer/commit/b735732ef59c632c1d788d32e1ac024f61850016"
+      ],
+      "last_verified_at": "2026-11-27T00:05:17.748810+00:00",
+      "last_reported_at": "inference/20261127.md#gptq-fused",
+      "core_conclusion": "旧 GPTQ 更新循环按列处理时会反复触发 fake quantization 和误差传播。新默认路径将 NVFP4 量化与逐列误差传播放入同一 Triton program，复用预计算的 block scale，在一个 GPTQ block 内完成更新，减少 Python 循环和 kernel launch。\n\n作者对 H100 上 Qwen3-8B 的一个 decoder layer 测量，update_weights 从 48.5 秒降至 0.76 秒，七个 linear 的相对 MSE 在所报告精度下相同。这是校准子步骤的收益，不是推理吞吐或整个量化流程加速 64 倍。默认融合限定受支持的 static NVFP4、SM89 及以上与可用 Triton；4/6 scaling 等不兼容配置回退原循环，也可显式关闭 fused。",
+      "open_questions": [
+        "跟踪正式发布、更多端到端测量和跨配置验证；无新增证据不重报"
+      ]
+    },
+    {
+      "topic_id": "20261127-trt-release",
+      "category": "inference",
+      "vendor_or_framework": "TensorRT-LLM",
+      "title": "v1.3.0 正式发布：低比特 checkpoint 与 cache 路径集中落地",
+      "status": "正式发布；Rubin 仍为 preview",
+      "event_date": "2026-11-20",
+      "canonical_sources": [
+        "https://github.com/NVIDIA/TensorRT-LLM/releases/tag/v1.3.0"
+      ],
+      "last_verified_at": "2026-11-27T00:05:17.748810+00:00",
+      "last_reported_at": "inference/20261127.md#trt-release",
+      "core_conclusion": "v1.3.0 将多项此前分散在开发分支的低比特能力纳入正式发布，包括 MXFP8 W8A8 linear／MoE，以及通过 Marlin 在 Hopper、Ada 上使用 NVFP4 weight-only checkpoint。后者是 W4A16 执行，不能称为这些设备新增原生 FP4 Tensor Core。Rubin 的支持仍明确标为 preview，NVFP4 MoE 可按 die 放置权重以减少跨 die 访存。\n\n冷页 NVFP4 压缩继续默认关闭，与活动 GPU KV dtype 分开配置；DeepSeek-V4 的 RoPE 压缩默认采用残差表示，已有方案本期主要变化是正式发布状态。发布说明仍列出 encoder-decoder FP8 cross-attention cache 越界，以及特定 GLM-5.2 NVFP4 warmup 配置崩溃等已知问题。版本可用性提高，不代表所有格式、模型和并行组合已经稳定。",
+      "open_questions": [
+        "跟踪正式发布、更多端到端测量和跨配置验证；无新增证据不重报"
+      ]
+    },
+    {
+      "topic_id": "20261127-amd-tdm",
+      "category": "gpu",
+      "vendor_or_framework": "AMD",
+      "title": "重点推荐：MI455X FP4 GEMM 如何持续供给矩阵单元",
+      "status": "官方新机制解读；测量发生于2026-06-30",
+      "event_date": "2026-11-23",
+      "canonical_sources": [
+        "https://rocm.blogs.amd.com/software-tools-optimization/mi450-asm-fp4-gemm-opt/README.html"
+      ],
+      "last_verified_at": "2026-11-27T00:05:17.748810+00:00",
+      "last_reported_at": "gpu/20261127.md#amd-tdm",
+      "core_conclusion": "AMD 的新文章把 FP4 性能问题落到供数效率：矩阵吞吐增长快于 HBM 带宽，缩小数据并不自动让矩阵单元持续忙碌。实现使用较大的 tile 与 workgroup cluster 共享操作数，以 Tensor Data Mover（TDM）直接将全局内存数据搬入 LDS，避免经寄存器中转；权重和 scale 提前重排为连续块，再以四缓冲流水隐藏加载延迟。\n\n推荐关注 layout、请求宽度与流水之间的因果关系。大形状使用的 cluster 共享对小型、带宽受限的 decode GEMM 未必有效，activation 预重排也有在线成本。文章展示的算子数据来自较早的预发布 MI455X 硬件，静态与随机输入结果明显不同；因此本条是新公开的机制解读，不是本周硬件发布，也不能将 GEMM 峰值当成整模型吞吐。",
+      "open_questions": [
+        "跟踪正式发布、更多端到端测量和跨配置验证；无新增证据不重报"
+      ]
+    },
+    {
+      "topic_id": "20261127-amd-flashinfer",
+      "category": "gpu",
+      "vendor_or_framework": "AMD",
+      "title": "FlashInfer on ROCm：同一 API 按能力路由至 AITER 或 HIP",
+      "status": "官方新机制解读",
+      "event_date": "2026-11-20",
+      "canonical_sources": [
+        "https://rocm.blogs.amd.com/artificial-intelligence/flashinfer-release3/README.html"
+      ],
+      "last_verified_at": "2026-11-27T00:05:17.748810+00:00",
+      "last_reported_at": "gpu/20261127.md#amd-flashinfer",
+      "core_conclusion": "AMD 新博客解释 FlashInfer 0.6.18+amd.2 的执行组织：保留 plan／run 及主要 wrapper 签名，在调用时先检查 dtype、KV layout、mask 和 head dimension，再按 gfx942／gfx950 的规则选择 AITER 或内置 HIP kernel。FP8 prefill、FP8 KV cache 和 fused MoE 因而可以沿用熟悉的 API，但不同操作的后端覆盖并不相同。\n\n特别值得注意的是 FP8 编码：内置 HIP KV 路径要求 FNUZ，拒绝将 OCP 编码直接误读；AITER 路径则按设备采用相应编码。这不是名称相同就可互换的数据格式。文章介绍已有源码发布的机制，支持 MI300X／MI325X 和 MI350X／MI355X，部分 CUDA 专用模块仍不支持，源码构建与首次编译也有成本，不能当成上游所有 FlashInfer 能力已跨平台等价。",
+      "open_questions": [
+        "跟踪正式发布、更多端到端测量和跨配置验证；无新增证据不重报"
+      ]
+    },
+    {
+      "topic_id": "20261127-mori-formats",
+      "category": "gpu",
+      "vendor_or_framework": "AMD",
+      "title": "MoRI 将 combine 的位宽与 scale 分组显式化",
+      "status": "已合入主分支",
+      "event_date": "2026-11-20",
+      "canonical_sources": [
+        "https://github.com/ROCm/mori/commit/202946511c58dfd2418d9f7fe57afa04a8b97e10"
+      ],
+      "last_verified_at": "2026-11-27T00:05:17.748810+00:00",
+      "last_reported_at": "gpu/20261127.md#mori-formats",
+      "core_conclusion": "MoRI EPv2 将量化 combine 的 wire format 明确区分为 FP8／FP4 数据，配 1×32 E8M0 scale 或 1×128 FP32 scale，避免一个模糊的 blockwise 名称在不同架构上表达不同数值约定。gfx942／gfx950 的 HIP 与 FlyDSL 路径补充相应支持和架构检查，接收端按一致的布局读取 expert 输出再归约。\n\n价值在于把通信压缩的 payload 和 metadata 作为完整格式管理，而不是只缩减 expert 数据字节。具体 backend 的支持范围并不完全相同，不兼容组合会被拒绝；这些通信格式也不意味着接收端所有计算都使用相同低精度指令。提交包含格式解析和测试适配，尚不足以对完整训练或 serving 的吞吐作统一判断。本条不包含随后独立的 AsyncLL FP8 combine 优化，其 CI 状态仍需继续观察。",
+      "open_questions": [
+        "跟踪正式发布、更多端到端测量和跨配置验证；无新增证据不重报"
+      ]
+    },
+    {
+      "topic_id": "20261127-aiter-kv1250",
+      "category": "gpu",
+      "vendor_or_framework": "AMD",
+      "title": "AITER：MXFP4 KV decode 扩展到 gfx1250",
+      "status": "已合入主分支",
+      "event_date": "2026-11-25",
+      "canonical_sources": [
+        "https://github.com/ROCm/aiter/commit/3fd42598ca239020765f3eb9be84fc5f84cd8d6c"
+      ],
+      "last_verified_at": "2026-11-27T00:05:17.748810+00:00",
+      "last_reported_at": "gpu/20261127.md#aiter-kv1250",
+      "core_conclusion": "AITER 的 FlyDSL pa_decode 将此前仅在 gfx950 提供的 MXFP4 KV cache 路径扩展到 gfx1250，仍使用 E2M1 数据与每 32 元素一个 E8M0 scale。新平台同时支持 MTP query、sliding window 和 query splits，适用于 head dimension 128、page size 128 以及限定的 GQA 比例。API 和 cache view 保持兼容，底层 PV 在 gfx1250 使用 FP8 概率计算，不能把四比特缓存表述为两次矩阵乘都原生执行 FP4。\n\n该 PR 的测量过程也值得关注：早期重复读取同一份 KV，较小的 MXFP4 cache 能驻留片上缓存，放大了相对 FP8 的收益；后续改为轮换较大的 KV 集合，区分冷、热缓存。正文不沿用早期速度数字，因为完整模型中其他层会驱逐缓存。新增支持已合入，但单算子对照仍不足以证明所有 serving 配置都会更快。",
+      "open_questions": [
+        "跟踪正式发布、更多端到端测量和跨配置验证；无新增证据不重报"
+      ]
+    },
+    {
+      "topic_id": "20261127-nv-register",
+      "category": "gpu",
+      "vendor_or_framework": "NVIDIA",
+      "title": "重点推荐：寄存器复用缩短 RTX Blackwell NVFP4 attention 等待",
+      "status": "官方新机制解读／新增测量",
+      "event_date": "2026-11-25",
+      "canonical_sources": [
+        "https://developer.nvidia.com/blog/how-to-optimize-nvfp4-attention-on-nvidia-rtx-blackwell-through-register-recycling/"
+      ],
+      "last_verified_at": "2026-11-27T00:05:17.748810+00:00",
+      "last_reported_at": "gpu/20261127.md#nv-register",
+      "core_conclusion": "NVIDIA 介绍针对 SM120 的 SageAttention3 调度优化。原有 kernel 顺序执行 QK、softmax／量化和 PV，Tensor Core 在中间步骤存在空档；新方案将 N128 score tile 分成两个 N64 寄存器槽。当其中一半完成量化，释放出的 score 寄存器立即用于下一 tile 的 QK，让相邻 tile 交错执行，又不必分配第二份完整 score 缓冲。\n\n这保留原有 producer／consumer warp 组织，将 NVFP4 的高矩阵吞吐与有限寄存器容量协调起来。作者在 RTX PRO 6000 Blackwell 的 world-model 工作负载中给出 kernel 与端到端测量，例如 LongLive 的指定短视频配置相对 BF16 延迟下降约 6.7%。这些是视频模型和特定 attention 调用范围的结果，不能外推为 LLM decode 收益；SM120 与数据中心 Blackwell 的执行架构也不能混为一谈。",
+      "open_questions": [
+        "跟踪正式发布、更多端到端测量和跨配置验证；无新增证据不重报"
+      ]
+    },
+    {
+      "topic_id": "20261127-flashinfer-release",
+      "category": "gpu",
+      "vendor_or_framework": "NVIDIA",
+      "title": "FlashInfer v0.7.6：Rubin MoE locality 与更多 batch-invariant 路径",
+      "status": "正式发布",
+      "event_date": "2026-11-25",
+      "canonical_sources": [
+        "https://github.com/flashinfer-ai/flashinfer/releases/tag/v0.7.6"
+      ],
+      "last_verified_at": "2026-11-27T00:05:17.748810+00:00",
+      "last_reported_at": "gpu/20261127.md#flashinfer-release",
+      "core_conclusion": "FlashInfer v0.7.6 将 Rubin NVFP4 MegaMoE、MXFP8 fused MoE 以及双 die 权重本地化纳入版本：按 locality domain 切分 expert，让每个 die 尽量读取自身内存中的权重。这里优化的是低比特权重的物理放置与执行组织，并不改变其数值格式，也不应与硬件压缩机制混称。\n\n本期还跟进 batch-invariant 能力进入更多 MoE、采样和线性 attention 路径的发布状态，不重复上期单独 GEMM 的实现介绍。使用者需显式选择相应模式并满足支持条件；NVFP4 稀疏分页 attention 虽迁移到稳定 API 名称，指定平台上的该格式仍要求 cake backend 或实验自动路由开关。发布要求较新的 cuDNN frontend，没有给出可用于跨平台比较的统一端到端测量。",
+      "open_questions": [
+        "跟踪正式发布、更多端到端测量和跨配置验证；无新增证据不重报"
+      ]
+    },
+    {
+      "topic_id": "20261127-onednn-preconvert",
+      "category": "gpu",
+      "vendor_or_framework": "Intel",
+      "title": "oneDNN：FP8 convolution 增加先转换到 F16 的执行路径",
+      "status": "已合入主分支",
+      "event_date": "2026-11-21",
+      "canonical_sources": [
+        "https://github.com/uxlfoundation/oneDNN/commit/e3230699612cfdb85f2a8f8c643089a79f199f0f"
+      ],
+      "last_verified_at": "2026-11-27T00:05:17.748810+00:00",
+      "last_reported_at": "gpu/20261127.md#onednn-preconvert",
+      "core_conclusion": "oneDNN 的 x64 convolution／deconvolution 为代码中标记的 NVL 平台增加 FP8→F16 预转换路径。实现分别准备输入和权重转换 kernel，并在后续 brgemm 中使用转换后的 dtype 与缓冲区，避免沿用不适合该路径的 FP8 处理假设。相关修改也补齐 post-op 数据类型检查和 scratchpad 管理。\n\n它展示另一类低比特支持：接口和存储可以接收 FP8，内部计算却先转到 F16。不能据此宣称原生 FP8 矩阵计算，也不能套用 GPU 的缩放格式结论。该提交针对卷积和反卷积，价值主要在通用底层栈与多模态模型的算子覆盖，尚没有 LLM 整体性能数据；本期未核实到可单列的 Intel 新低比特 GPU 技术博客。",
+      "open_questions": [
+        "跟踪正式发布、更多端到端测量和跨配置验证；无新增证据不重报"
+      ]
     }
   ],
   "watchlist": [
@@ -1865,48 +2171,53 @@
     "weekly/20261030.md",
     "train/20261030.md",
     "inference/20261030.md",
-    "gpu/20261030.md"
+    "gpu/20261030.md",
+    "weekly/20261106.md",
+    "weekly/20261113.md",
+    "weekly/20261120.md"
   ],
   "coverage_counts": {
-    "NVIDIA/TransformerEngine": 28,
-    "NVIDIA/Megatron-LM": 75,
-    "microsoft/DeepSpeed": 18,
-    "pytorch/ao": 1,
-    "NVIDIA/Model-Optimizer": 107,
-    "vllm-project/llm-compressor": 28,
-    "vllm-project/vllm": 528,
-    "sgl-project/sglang": 553,
-    "NVIDIA/TensorRT-LLM": 252,
-    "flashinfer-ai/flashinfer": 600,
-    "Dao-AILab/flash-attention": 4,
+    "NVIDIA/TransformerEngine": 26,
+    "NVIDIA/Megatron-LM": 67,
+    "deepspeedai/DeepSpeed": 43,
+    "pytorch/pytorch": 100,
+    "pytorch/ao": 2,
+    "NVIDIA/Model-Optimizer": 24,
+    "vllm-project/llm-compressor": 8,
+    "intel/auto-round": 16,
+    "vllm-project/vllm": 100,
+    "sgl-project/sglang": 100,
+    "NVIDIA/TensorRT-LLM": 100,
+    "ggml-org/llama.cpp": 100,
+    "deepseek-ai/DeepInfer": 0,
+    "flashinfer-ai/flashinfer": 100,
+    "Dao-AILab/flash-attention": 10,
+    "deepseek-ai/DeepGEMM": 1,
     "deepseek-ai/FlashMLA": 1,
-    "deepseek-ai/DeepGEMM": 0,
-    "deepseek-ai/DeepInfer": 1,
-    "NVIDIA/cutlass": 1,
-    "triton-lang/triton": 50,
-    "ROCm/aiter": 176,
-    "ggml-org/llama.cpp": 174,
+    "IST-DASLab/marlin": 0,
+    "triton-lang/triton": 40,
+    "NVIDIA/cutlass": 9,
+    "ROCm/aiter": 100,
+    "uxlfoundation/oneDNN": 100,
     "deepseek-ai/DeepEP": 0,
-    "NVIDIA/nccl": 0,
-    "NVIDIA/nvshmem": 1,
-    "ROCm/mori": 34,
-    "LMCache/LMCache": 82,
-    "ai-dynamo/dynamo": 185,
-    "pytorch/pytorch": 350
+    "NVIDIA/nccl": 8,
+    "ROCm/mori": 30,
+    "LMCache/LMCache": 88,
+    "ai-dynamo/dynamo": 100
   },
   "schema_version": 1,
-  "issue": "20261120",
+  "issue": "20261127",
   "timezone": "Asia/Shanghai",
-  "scheduled_at": "2026-11-20T08:00:00+08:00",
-  "window_start": "2026-11-13T08:00:00+08:00",
-  "window_end_exclusive": "2026-11-20T08:00:00+08:00",
-  "verified_at": "2026-11-20T00:12:35.712Z",
+  "scheduled_at": "2026-11-27T08:00:00+08:00",
+  "window_start": "2026-11-20T08:00:00+08:00",
+  "window_end_exclusive": "2026-11-27T08:00:00+08:00",
+  "verified_at": "2026-11-27T00:05:17.748810+00:00",
   "coverage_limitations": [
-    "CANN 9.3.0-beta.1 公告正文未能提取，未推断新格式能力",
-    "多仓库定向关键词检索和近期提交抽样非穷尽；INT 路线及无格式关键词变化可能遗漏",
-    "Intel、Google、AWS 官方新文章检索未核实可推荐入窗内容；未检出不等于无更新"
+    "CANN公告正文提取失败，TorchAO Ascend GitCode HTTP418",
+    "高提交量仓库至多100条抽样，配合定向PR、release和博客；非穷尽",
+    "搜索索引可能滞后；已以固定提交修正SGLang INT8缓存旧描述"
   ],
-  "publication_date": "2026-11-20",
+  "publication_date": "2026-11-27",
   "issue_history": [
     {
       "issue": "20261023",
@@ -2004,27 +2315,53 @@
         "TPU-SYNC",
         "FLASHATTN-MXFP8-QK"
       ]
+    },
+    {
+      "issue": "20261120",
+      "window_start": "2026-11-13T08:00:00+08:00",
+      "window_end_exclusive": "2026-11-20T08:00:00+08:00",
+      "publication_date": "2026-11-20",
+      "current_topic_ids": [
+        "20261120-certisum",
+        "20261120-inkling",
+        "20261120-te-dispatch",
+        "20261120-megatron-mixed",
+        "20261120-nvfp4-mla",
+        "20261120-mistiq",
+        "20261120-qda",
+        "20261120-draft-kv",
+        "20261120-vllm-release",
+        "20261120-vllm-requant",
+        "20261120-ascend-hicache",
+        "20261120-modelopt-round",
+        "20261120-amd-fp6",
+        "20261120-gfx1250-scale",
+        "20261120-atom-cache",
+        "20261120-flashattn-pv",
+        "20261120-flashinfer-invariant",
+        "20261120-onednn-prob"
+      ]
     }
   ],
   "current_topic_ids": [
-    "20261120-certisum",
-    "20261120-inkling",
-    "20261120-te-dispatch",
-    "20261120-megatron-mixed",
-    "20261120-nvfp4-mla",
-    "20261120-mistiq",
-    "20261120-qda",
-    "20261120-draft-kv",
-    "20261120-vllm-release",
-    "20261120-vllm-requant",
-    "20261120-ascend-hicache",
-    "20261120-modelopt-round",
-    "20261120-amd-fp6",
-    "20261120-gfx1250-scale",
-    "20261120-atom-cache",
-    "20261120-flashattn-pv",
-    "20261120-flashinfer-invariant",
-    "20261120-onednn-prob"
+    "20261127-ds-subchannel",
+    "20261127-te-grouped",
+    "20261127-megatron-ce",
+    "20261127-ploq",
+    "20261127-midmax",
+    "20261127-loomkv",
+    "20261127-vllm-mi300",
+    "20261127-ascend-int8",
+    "20261127-sglang-pd",
+    "20261127-gptq-fused",
+    "20261127-trt-release",
+    "20261127-amd-tdm",
+    "20261127-amd-flashinfer",
+    "20261127-mori-formats",
+    "20261127-aiter-kv1250",
+    "20261127-nv-register",
+    "20261127-flashinfer-release",
+    "20261127-onednn-preconvert"
   ],
   "revision": 1,
   "research_supplement": {
@@ -3615,5 +3952,383 @@
       "ROCm 10.2 泛化升级未单列；避免机械版本罗列"
     ],
     "performance": "仅归属作者结果；未运行硬件实验"
-  }
+  },
+  "coverage_records_20261127": [
+    {
+      "name": "NVIDIA/TransformerEngine",
+      "source_entry": "https://api.github.com/repos/NVIDIA/TransformerEngine/commits?since=2026-11-20T00:00:00Z&until=2026-11-26T23:59:59Z&per_page=100",
+      "window_start": "2026-11-20T08:00:00+08:00",
+      "window_end_exclusive": "2026-11-27T08:00:00+08:00",
+      "result": "有入选项",
+      "method": "窗口内默认分支近期提交，至多100条；重要候选核验固定diff和测试，部分补查release与博客",
+      "partial": false,
+      "error": null
+    },
+    {
+      "name": "NVIDIA/Megatron-LM",
+      "source_entry": "https://api.github.com/repos/NVIDIA/Megatron-LM/commits?since=2026-11-20T00:00:00Z&until=2026-11-26T23:59:59Z&per_page=100",
+      "window_start": "2026-11-20T08:00:00+08:00",
+      "window_end_exclusive": "2026-11-27T08:00:00+08:00",
+      "result": "有入选项",
+      "method": "窗口内默认分支近期提交，至多100条；重要候选核验固定diff和测试，部分补查release与博客",
+      "partial": false,
+      "error": null
+    },
+    {
+      "name": "deepspeedai/DeepSpeed",
+      "source_entry": "https://api.github.com/repos/deepspeedai/DeepSpeed/commits?since=2026-11-20T00:00:00Z&until=2026-11-26T23:59:59Z&per_page=100",
+      "window_start": "2026-11-20T08:00:00+08:00",
+      "window_end_exclusive": "2026-11-27T08:00:00+08:00",
+      "result": "有入选项",
+      "method": "窗口内默认分支近期提交，至多100条；重要候选核验固定diff和测试，部分补查release与博客",
+      "partial": false,
+      "error": null
+    },
+    {
+      "name": "pytorch/pytorch",
+      "source_entry": "https://api.github.com/repos/pytorch/pytorch/commits?since=2026-11-20T00:00:00Z&until=2026-11-26T23:59:59Z&per_page=100",
+      "window_start": "2026-11-20T08:00:00+08:00",
+      "window_end_exclusive": "2026-11-27T08:00:00+08:00",
+      "result": "已检查，本次未筛出可推荐新增；不代表穷尽",
+      "method": "窗口内默认分支近期提交，至多100条；重要候选核验固定diff和测试，部分补查release与博客",
+      "partial": true,
+      "error": null
+    },
+    {
+      "name": "pytorch/ao",
+      "source_entry": "https://api.github.com/repos/pytorch/ao/commits?since=2026-11-20T00:00:00Z&until=2026-11-26T23:59:59Z&per_page=100",
+      "window_start": "2026-11-20T08:00:00+08:00",
+      "window_end_exclusive": "2026-11-27T08:00:00+08:00",
+      "result": "已检查，本次未筛出可推荐新增；不代表穷尽",
+      "method": "窗口内默认分支近期提交，至多100条；重要候选核验固定diff和测试，部分补查release与博客",
+      "partial": false,
+      "error": null
+    },
+    {
+      "name": "NVIDIA/Model-Optimizer",
+      "source_entry": "https://api.github.com/repos/NVIDIA/Model-Optimizer/commits?since=2026-11-20T00:00:00Z&until=2026-11-26T23:59:59Z&per_page=100",
+      "window_start": "2026-11-20T08:00:00+08:00",
+      "window_end_exclusive": "2026-11-27T08:00:00+08:00",
+      "result": "有入选项",
+      "method": "窗口内默认分支近期提交，至多100条；重要候选核验固定diff和测试，部分补查release与博客",
+      "partial": false,
+      "error": null
+    },
+    {
+      "name": "vllm-project/llm-compressor",
+      "source_entry": "https://api.github.com/repos/vllm-project/llm-compressor/commits?since=2026-11-20T00:00:00Z&until=2026-11-26T23:59:59Z&per_page=100",
+      "window_start": "2026-11-20T08:00:00+08:00",
+      "window_end_exclusive": "2026-11-27T08:00:00+08:00",
+      "result": "已检查，本次未筛出可推荐新增；不代表穷尽",
+      "method": "窗口内默认分支近期提交，至多100条；重要候选核验固定diff和测试，部分补查release与博客",
+      "partial": false,
+      "error": null
+    },
+    {
+      "name": "intel/auto-round",
+      "source_entry": "https://api.github.com/repos/intel/auto-round/commits?since=2026-11-20T00:00:00Z&until=2026-11-26T23:59:59Z&per_page=100",
+      "window_start": "2026-11-20T08:00:00+08:00",
+      "window_end_exclusive": "2026-11-27T08:00:00+08:00",
+      "result": "已检查，本次未筛出可推荐新增；不代表穷尽",
+      "method": "窗口内默认分支近期提交，至多100条；重要候选核验固定diff和测试，部分补查release与博客",
+      "partial": false,
+      "error": null
+    },
+    {
+      "name": "vllm-project/vllm",
+      "source_entry": "https://api.github.com/repos/vllm-project/vllm/commits?since=2026-11-20T00:00:00Z&until=2026-11-26T23:59:59Z&per_page=100",
+      "window_start": "2026-11-20T08:00:00+08:00",
+      "window_end_exclusive": "2026-11-27T08:00:00+08:00",
+      "result": "有入选项",
+      "method": "窗口内默认分支近期提交，至多100条；重要候选核验固定diff和测试，部分补查release与博客",
+      "partial": true,
+      "error": null
+    },
+    {
+      "name": "sgl-project/sglang",
+      "source_entry": "https://api.github.com/repos/sgl-project/sglang/commits?since=2026-11-20T00:00:00Z&until=2026-11-26T23:59:59Z&per_page=100",
+      "window_start": "2026-11-20T08:00:00+08:00",
+      "window_end_exclusive": "2026-11-27T08:00:00+08:00",
+      "result": "有入选项",
+      "method": "窗口内默认分支近期提交，至多100条；重要候选核验固定diff和测试，部分补查release与博客",
+      "partial": true,
+      "error": null
+    },
+    {
+      "name": "NVIDIA/TensorRT-LLM",
+      "source_entry": "https://api.github.com/repos/NVIDIA/TensorRT-LLM/commits?since=2026-11-20T00:00:00Z&until=2026-11-26T23:59:59Z&per_page=100",
+      "window_start": "2026-11-20T08:00:00+08:00",
+      "window_end_exclusive": "2026-11-27T08:00:00+08:00",
+      "result": "有入选项",
+      "method": "窗口内默认分支近期提交，至多100条；重要候选核验固定diff和测试，部分补查release与博客",
+      "partial": true,
+      "error": null
+    },
+    {
+      "name": "ggml-org/llama.cpp",
+      "source_entry": "https://api.github.com/repos/ggml-org/llama.cpp/commits?since=2026-11-20T00:00:00Z&until=2026-11-26T23:59:59Z&per_page=100",
+      "window_start": "2026-11-20T08:00:00+08:00",
+      "window_end_exclusive": "2026-11-27T08:00:00+08:00",
+      "result": "已检查，本次未筛出可推荐新增；不代表穷尽",
+      "method": "窗口内默认分支近期提交，至多100条；重要候选核验固定diff和测试，部分补查release与博客",
+      "partial": true,
+      "error": null
+    },
+    {
+      "name": "deepseek-ai/DeepInfer",
+      "source_entry": "https://api.github.com/repos/deepseek-ai/DeepInfer/commits?since=2026-11-20T00:00:00Z&until=2026-11-26T23:59:59Z&per_page=100",
+      "window_start": "2026-11-20T08:00:00+08:00",
+      "window_end_exclusive": "2026-11-27T08:00:00+08:00",
+      "result": "已检查，本次未筛出可推荐新增；不代表穷尽",
+      "method": "窗口内默认分支近期提交，至多100条；重要候选核验固定diff和测试，部分补查release与博客",
+      "partial": false,
+      "error": null
+    },
+    {
+      "name": "flashinfer-ai/flashinfer",
+      "source_entry": "https://api.github.com/repos/flashinfer-ai/flashinfer/commits?since=2026-11-20T00:00:00Z&until=2026-11-26T23:59:59Z&per_page=100",
+      "window_start": "2026-11-20T08:00:00+08:00",
+      "window_end_exclusive": "2026-11-27T08:00:00+08:00",
+      "result": "有入选项",
+      "method": "窗口内默认分支近期提交，至多100条；重要候选核验固定diff和测试，部分补查release与博客",
+      "partial": true,
+      "error": null
+    },
+    {
+      "name": "Dao-AILab/flash-attention",
+      "source_entry": "https://api.github.com/repos/Dao-AILab/flash-attention/commits?since=2026-11-20T00:00:00Z&until=2026-11-26T23:59:59Z&per_page=100",
+      "window_start": "2026-11-20T08:00:00+08:00",
+      "window_end_exclusive": "2026-11-27T08:00:00+08:00",
+      "result": "已检查，本次未筛出可推荐新增；不代表穷尽",
+      "method": "窗口内默认分支近期提交，至多100条；重要候选核验固定diff和测试，部分补查release与博客",
+      "partial": false,
+      "error": null
+    },
+    {
+      "name": "deepseek-ai/DeepGEMM",
+      "source_entry": "https://api.github.com/repos/deepseek-ai/DeepGEMM/commits?since=2026-11-20T00:00:00Z&until=2026-11-26T23:59:59Z&per_page=100",
+      "window_start": "2026-11-20T08:00:00+08:00",
+      "window_end_exclusive": "2026-11-27T08:00:00+08:00",
+      "result": "已检查，本次未筛出可推荐新增；不代表穷尽",
+      "method": "窗口内默认分支近期提交，至多100条；重要候选核验固定diff和测试，部分补查release与博客",
+      "partial": false,
+      "error": null
+    },
+    {
+      "name": "deepseek-ai/FlashMLA",
+      "source_entry": "https://api.github.com/repos/deepseek-ai/FlashMLA/commits?since=2026-11-20T00:00:00Z&until=2026-11-26T23:59:59Z&per_page=100",
+      "window_start": "2026-11-20T08:00:00+08:00",
+      "window_end_exclusive": "2026-11-27T08:00:00+08:00",
+      "result": "已检查，本次未筛出可推荐新增；不代表穷尽",
+      "method": "窗口内默认分支近期提交，至多100条；重要候选核验固定diff和测试，部分补查release与博客",
+      "partial": false,
+      "error": null
+    },
+    {
+      "name": "IST-DASLab/marlin",
+      "source_entry": "https://api.github.com/repos/IST-DASLab/marlin/commits?since=2026-11-20T00:00:00Z&until=2026-11-26T23:59:59Z&per_page=100",
+      "window_start": "2026-11-20T08:00:00+08:00",
+      "window_end_exclusive": "2026-11-27T08:00:00+08:00",
+      "result": "已检查，本次未筛出可推荐新增；不代表穷尽",
+      "method": "窗口内默认分支近期提交，至多100条；重要候选核验固定diff和测试，部分补查release与博客",
+      "partial": false,
+      "error": null
+    },
+    {
+      "name": "triton-lang/triton",
+      "source_entry": "https://api.github.com/repos/triton-lang/triton/commits?since=2026-11-20T00:00:00Z&until=2026-11-26T23:59:59Z&per_page=100",
+      "window_start": "2026-11-20T08:00:00+08:00",
+      "window_end_exclusive": "2026-11-27T08:00:00+08:00",
+      "result": "已检查，本次未筛出可推荐新增；不代表穷尽",
+      "method": "窗口内默认分支近期提交，至多100条；重要候选核验固定diff和测试，部分补查release与博客",
+      "partial": false,
+      "error": null
+    },
+    {
+      "name": "NVIDIA/cutlass",
+      "source_entry": "https://api.github.com/repos/NVIDIA/cutlass/commits?since=2026-11-20T00:00:00Z&until=2026-11-26T23:59:59Z&per_page=100",
+      "window_start": "2026-11-20T08:00:00+08:00",
+      "window_end_exclusive": "2026-11-27T08:00:00+08:00",
+      "result": "已检查，本次未筛出可推荐新增；不代表穷尽",
+      "method": "窗口内默认分支近期提交，至多100条；重要候选核验固定diff和测试，部分补查release与博客",
+      "partial": false,
+      "error": null
+    },
+    {
+      "name": "ROCm/aiter",
+      "source_entry": "https://api.github.com/repos/ROCm/aiter/commits?since=2026-11-20T00:00:00Z&until=2026-11-26T23:59:59Z&per_page=100",
+      "window_start": "2026-11-20T08:00:00+08:00",
+      "window_end_exclusive": "2026-11-27T08:00:00+08:00",
+      "result": "有入选项",
+      "method": "窗口内默认分支近期提交，至多100条；重要候选核验固定diff和测试，部分补查release与博客",
+      "partial": true,
+      "error": null
+    },
+    {
+      "name": "uxlfoundation/oneDNN",
+      "source_entry": "https://api.github.com/repos/uxlfoundation/oneDNN/commits?since=2026-11-20T00:00:00Z&until=2026-11-26T23:59:59Z&per_page=100",
+      "window_start": "2026-11-20T08:00:00+08:00",
+      "window_end_exclusive": "2026-11-27T08:00:00+08:00",
+      "result": "有入选项",
+      "method": "窗口内默认分支近期提交，至多100条；重要候选核验固定diff和测试，部分补查release与博客",
+      "partial": true,
+      "error": null
+    },
+    {
+      "name": "deepseek-ai/DeepEP",
+      "source_entry": "https://api.github.com/repos/deepseek-ai/DeepEP/commits?since=2026-11-20T00:00:00Z&until=2026-11-26T23:59:59Z&per_page=100",
+      "window_start": "2026-11-20T08:00:00+08:00",
+      "window_end_exclusive": "2026-11-27T08:00:00+08:00",
+      "result": "已检查，本次未筛出可推荐新增；不代表穷尽",
+      "method": "窗口内默认分支近期提交，至多100条；重要候选核验固定diff和测试，部分补查release与博客",
+      "partial": false,
+      "error": null
+    },
+    {
+      "name": "NVIDIA/nccl",
+      "source_entry": "https://api.github.com/repos/NVIDIA/nccl/commits?since=2026-11-20T00:00:00Z&until=2026-11-26T23:59:59Z&per_page=100",
+      "window_start": "2026-11-20T08:00:00+08:00",
+      "window_end_exclusive": "2026-11-27T08:00:00+08:00",
+      "result": "已检查，本次未筛出可推荐新增；不代表穷尽",
+      "method": "窗口内默认分支近期提交，至多100条；重要候选核验固定diff和测试，部分补查release与博客",
+      "partial": false,
+      "error": null
+    },
+    {
+      "name": "ROCm/mori",
+      "source_entry": "https://api.github.com/repos/ROCm/mori/commits?since=2026-11-20T00:00:00Z&until=2026-11-26T23:59:59Z&per_page=100",
+      "window_start": "2026-11-20T08:00:00+08:00",
+      "window_end_exclusive": "2026-11-27T08:00:00+08:00",
+      "result": "有入选项",
+      "method": "窗口内默认分支近期提交，至多100条；重要候选核验固定diff和测试，部分补查release与博客",
+      "partial": false,
+      "error": null
+    },
+    {
+      "name": "LMCache/LMCache",
+      "source_entry": "https://api.github.com/repos/LMCache/LMCache/commits?since=2026-11-20T00:00:00Z&until=2026-11-26T23:59:59Z&per_page=100",
+      "window_start": "2026-11-20T08:00:00+08:00",
+      "window_end_exclusive": "2026-11-27T08:00:00+08:00",
+      "result": "已检查，本次未筛出可推荐新增；不代表穷尽",
+      "method": "窗口内默认分支近期提交，至多100条；重要候选核验固定diff和测试，部分补查release与博客",
+      "partial": false,
+      "error": null
+    },
+    {
+      "name": "ai-dynamo/dynamo",
+      "source_entry": "https://api.github.com/repos/ai-dynamo/dynamo/commits?since=2026-11-20T00:00:00Z&until=2026-11-26T23:59:59Z&per_page=100",
+      "window_start": "2026-11-20T08:00:00+08:00",
+      "window_end_exclusive": "2026-11-27T08:00:00+08:00",
+      "result": "已检查，本次未筛出可推荐新增；不代表穷尽",
+      "method": "窗口内默认分支近期提交，至多100条；重要候选核验固定diff和测试，部分补查release与博客",
+      "partial": true,
+      "error": null
+    },
+    {
+      "name": "NVIDIA",
+      "source_entry": "https://developer.nvidia.com/blog/",
+      "result": "有入选项",
+      "window_start": "2026-11-20T08:00:00+08:00",
+      "window_end_exclusive": "2026-11-27T08:00:00+08:00",
+      "partial": true
+    },
+    {
+      "name": "AMD",
+      "source_entry": "https://rocm.blogs.amd.com/",
+      "result": "有入选项",
+      "window_start": "2026-11-20T08:00:00+08:00",
+      "window_end_exclusive": "2026-11-27T08:00:00+08:00",
+      "partial": true
+    },
+    {
+      "name": "昇腾",
+      "source_entry": "https://www.hiascend.com/productbulletins/detail/836",
+      "result": "公告正文提取失败；torchao-ascend GitCode HTTP418；框架INT8适配已核验",
+      "window_start": "2026-11-20T08:00:00+08:00",
+      "window_end_exclusive": "2026-11-27T08:00:00+08:00",
+      "partial": true
+    },
+    {
+      "name": "Intel",
+      "source_entry": "https://www.intel.com/content/www/us/en/developer/articles/release-notes/oneapi-toolkit/2026.html",
+      "result": "博客和release检索，未筛出可推荐入窗新文；oneDNN入选",
+      "window_start": "2026-11-20T08:00:00+08:00",
+      "window_end_exclusive": "2026-11-27T08:00:00+08:00",
+      "partial": true
+    },
+    {
+      "name": "Google TPU",
+      "source_entry": "https://developers.googleblog.com/",
+      "result": "检索未取得可推荐入窗新文",
+      "window_start": "2026-11-20T08:00:00+08:00",
+      "window_end_exclusive": "2026-11-27T08:00:00+08:00",
+      "partial": true
+    },
+    {
+      "name": "AWS Trainium",
+      "source_entry": "https://aws.amazon.com/ai/machine-learning/trainium",
+      "result": "检索未取得可推荐入窗新文",
+      "window_start": "2026-11-20T08:00:00+08:00",
+      "window_end_exclusive": "2026-11-27T08:00:00+08:00",
+      "partial": true
+    },
+    {
+      "name": "arXiv",
+      "source_entry": "https://arxiv.org/",
+      "result": "训练与推理论文分别检索；入选推理三项",
+      "window_start": "2026-11-20T08:00:00+08:00",
+      "window_end_exclusive": "2026-11-27T08:00:00+08:00",
+      "partial": true
+    }
+  ],
+  "research_supplement_20261127": {
+    "history_read": [
+      "20261030",
+      "20261106",
+      "20261113",
+      "20261120"
+    ],
+    "cutoff": "2026-11-27T00:00:00Z",
+    "evidence": "GitHub API fixed commit diffs/tests and release metadata; official blog text; arXiv original abstracts/full text",
+    "exclusions": [
+      "MoEResQ首次发表在窗口外，未确证修订新增",
+      "仅转载的TorchAO Ascend不写入正文",
+      "未合入Humming默认切换与llama.cpp转换PR未列为已发布"
+    ],
+    "notes": [
+      "vLLM #61214 merged 2026-11-20T23:47:23Z",
+      "FlashInfer v0.7.6 published 2026-11-25T06:18:25Z",
+      "SGLang #49502 final commit supports HiCache, unlike stale PR cache",
+      "Midmax v1 2026-11-24T16:06:53Z -> 2026-11-25 Asia/Shanghai",
+      "LoomKV v1 2026-11-24T16:54:37Z -> 2026-11-25 Asia/Shanghai"
+    ]
+  },
+  "coverage_counts_legacy": {
+    "NVIDIA/TransformerEngine": 28,
+    "NVIDIA/Megatron-LM": 75,
+    "microsoft/DeepSpeed": 18,
+    "pytorch/ao": 1,
+    "NVIDIA/Model-Optimizer": 107,
+    "vllm-project/llm-compressor": 28,
+    "vllm-project/vllm": 528,
+    "sgl-project/sglang": 553,
+    "NVIDIA/TensorRT-LLM": 252,
+    "flashinfer-ai/flashinfer": 600,
+    "Dao-AILab/flash-attention": 4,
+    "deepseek-ai/FlashMLA": 1,
+    "deepseek-ai/DeepGEMM": 0,
+    "deepseek-ai/DeepInfer": 1,
+    "NVIDIA/cutlass": 1,
+    "triton-lang/triton": 50,
+    "ROCm/aiter": 176,
+    "ggml-org/llama.cpp": 174,
+    "deepseek-ai/DeepEP": 0,
+    "NVIDIA/nccl": 0,
+    "NVIDIA/nvshmem": 1,
+    "ROCm/mori": 34,
+    "LMCache/LMCache": 82,
+    "ai-dynamo/dynamo": 185,
+    "pytorch/pytorch": 350
+  },
+  "coverage_counts_note": "20261127 default branch window sample counts, capped at 100; not total window counts"
 }
