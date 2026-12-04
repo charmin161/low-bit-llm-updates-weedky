@@ -2115,23 +2115,435 @@
       "open_questions": [
         "跟踪正式发布、更多端到端测量和跨配置验证；无新增证据不重报"
       ]
+    },
+    {
+      "topic_id": "20261204-traffic",
+      "category": "train",
+      "framework_or_vendor": "论文与方法推荐",
+      "title": "FP4 training：减少梯度准备与累加的中间写回",
+      "status": "论文实验",
+      "event_date": "2026-11-28",
+      "canonical_sources": [
+        "https://arxiv.org/html/2611.39032v1"
+      ],
+      "last_verified_at": "2026-12-04T00:06:41.096130+00:00",
+      "last_reported_at": "train/20261204.md#traffic",
+      "core_conclusion": "《Reducing Memory Traffic in FP4 LLM Training》把瓶颈定位在 scale 尚未就绪造成的梯度落盘，以及跨 microbatch 的 FP32 weight-gradient 反复读写。方法利用历史梯度统计提前准备全局 scale，将梯度量化与生产 kernel 融合，并让累加结果跨 microbatch 留在寄存器。作者在 Blackwell 上报告相对 Transformer Engine NVFP4 的持续训练吞吐提升 9.7%，验证覆盖 2000 万 tokens。MI210 实验则把 MXFP4 重建为 BF16 后计算，不能视为原生 FP4 加速。历史 scale 不保证覆盖未来异常值，且优化后接近 FP4 reference，并不意味着与 BF16 长程收敛等价。",
+      "open_questions": [
+        "跟踪正式版本、扩展硬件验证及端到端收益；无新证据不重报"
+      ]
+    },
+    {
+      "topic_id": "20261204-miles-thd",
+      "category": "train",
+      "framework_or_vendor": "Miles",
+      "title": "重点推荐：V4.1 packed training 修复 attention 与 Engram 跨样本污染",
+      "status": "已合入主分支",
+      "event_date": "2026-12-01",
+      "canonical_sources": [
+        "https://github.com/radixark/miles/pull/4488"
+      ],
+      "last_verified_at": "2026-12-04T00:06:41.096130+00:00",
+      "last_reported_at": "train/20261204.md#miles-thd",
+      "core_conclusion": "旧 V4.1 路径忽略 packed_seq_params，THD dynamic batching 将多个样本当作连续序列，导致 rotary、SWA、compressor、indexer 和 Engram n-gram 跨过样本边界。修复让位置与检索按 segment 重启，并在 CP 分割处交换 compressor 边界数据，使共享 latent 和 index key 保持 sequence-major 顺序。作者在 8×H200 的四层 V4.1 GSM8K replay 中，将 train/rollout KL 从 1.133 降至约 0.003，接近 BSHD baseline。它直接影响 RL 数据语义与训推一致性，优先级高于普通 kernel 提速；这不是完整模型长期 RL 收益证明。多样本 THD packing 与 indexer replay 的组合仍有显式限制。",
+      "open_questions": [
+        "跟踪正式版本、扩展硬件验证及端到端收益；无新证据不重报"
+      ]
+    },
+    {
+      "topic_id": "20261204-miles-amax",
+      "category": "train",
+      "framework_or_vendor": "Miles",
+      "title": "NVFP4 fake QAT：缓存单次训练 pass 内的权重 amax",
+      "status": "已合入主分支",
+      "event_date": "2026-12-03",
+      "canonical_sources": [
+        "https://github.com/radixark/miles/pull/5085"
+      ],
+      "last_verified_at": "2026-12-04T00:06:41.096130+00:00",
+      "last_reported_at": "train/20261204.md#miles-amax",
+      "core_conclusion": "同一组 expert 权重在多个 microbatch 和 activation recompute 中反复求 amax，会重复扫描 HBM 并增加 launch。新实现仅缓存每个权重的 FP32 amax scalar，批量归约同设备、同类型的权重，并在不需要梯度时直接调用 QDQ，省去 STE autograd 节点。缓存校验 tensor identity、版本和存储属性，离开 pass 后清理，避免 optimizer 更新后继续使用旧 scale。作者提供 B300 单算子测试及 GLM-5.2 五层、两步 RL 功能验证，没有完整多机训练步吞吐结论。这仍是 fake QAT 集成优化；对 V4.1 的可迁移价值在于相同 MoE QDQ 开销，原文未给出 V4.1 实测。",
+      "open_questions": [
+        "跟踪正式版本、扩展硬件验证及端到端收益；无新证据不重报"
+      ]
+    },
+    {
+      "topic_id": "20261204-te-w4a8",
+      "category": "train",
+      "framework_or_vendor": "Transformer Engine",
+      "title": "重点推荐：Linear 接入 MXFP4 权重 × MXFP8 activation",
+      "status": "已合入主分支",
+      "event_date": "2026-12-02",
+      "canonical_sources": [
+        "https://github.com/NVIDIA/TransformerEngine/pull/3810"
+      ],
+      "last_verified_at": "2026-12-04T00:06:41.096130+00:00",
+      "last_reported_at": "train/20261204.md#te-w4a8",
+      "core_conclusion": "新 recipe 用 MXFP4 保存权重，前向和 dgrad 采用 MXFP4×MXFP8，wgrad 则保留 MXFP8×MXFP8，使三类 GEMM 的精度职责明确分开。实现增加 block-32 E8M0 scale、rowwise／columnwise 数据及 compact／swizzled scale 的转换；混合输入通过 CUTLASS SM100，wgrad 通过 cuBLASLt。bias 在 FP32 epilogue 中相加后才转换输出，避免额外舍入。公开测试覆盖量化布局、累加和输出类型，但没有给出整模型训练吞吐或收敛曲线。该合入不等于 W4A4，也不表示 fused norm、GELU 等所有路径都已支持 MXFP4。",
+      "open_questions": [
+        "跟踪正式版本、扩展硬件验证及端到端收益；无新证据不重报"
+      ]
+    },
+    {
+      "topic_id": "20261204-megatron-mixed",
+      "category": "train",
+      "framework_or_vendor": "Megatron-LM",
+      "title": "FP4 expert 与 MXFP8 dense layer 可分别配置",
+      "status": "已合入主分支",
+      "event_date": "2026-12-04",
+      "canonical_sources": [
+        "https://github.com/NVIDIA/Megatron-LM/pull/8581"
+      ],
+      "last_verified_at": "2026-12-04T00:06:41.096130+00:00",
+      "last_reported_at": "train/20261204.md#megatron-mixed",
+      "core_conclusion": "fp4_dense_mxfp8 允许 FP4 模型中的非 expert Linear 使用 MXFP8，同时保留 routed expert 的 FP4 recipe；显式 quant_recipe 仍有更高优先级。配套参数选项可将这些层的主权重保存为 MXFP8，并复用 gradient buffer 完成 all-gather，连接计算精度、参数驻留与通信布局。它为保留敏感 dense 路径精度提供了框架入口，而不是保证某种混合配方一定最优。实际合入在本期截止之前，虽网页创建日期较早，仍属于本周实现进展。公开材料未给出统一的精度、训练步速度或 V4.1 专项测量。",
+      "open_questions": [
+        "跟踪正式版本、扩展硬件验证及端到端收益；无新证据不重报"
+      ]
+    },
+    {
+      "topic_id": "20261204-vr-sparse",
+      "category": "inference",
+      "framework_or_vendor": "论文与方法推荐",
+      "title": "重点推荐：VR-SparseQuant 用两路 sparse FP4 重新分配 activation 精度",
+      "status": "论文实验；窗口外补录",
+      "event_date": "2026-11-19 · 前期遗漏补充",
+      "canonical_sources": [
+        "https://arxiv.org/html/2611.25717v1"
+      ],
+      "last_verified_at": "2026-12-04T00:06:41.096130+00:00",
+      "last_reported_at": "inference/20261204.md#vr-sparse",
+      "core_conclusion": "该论文将 activation 表示为两路 2:4 sparse FP4 的和，允许两路在同一位置重叠，把第二个值用于修正大误差，而不是必须覆盖另一个小值。离线校准 scale 比例，在线以误差选择位置；共享 weight tile 和 accumulator 的 GEMM 累加两路结果。作者报告 Nemotron-3-Nano-30B-A3B 的 WikiText-2 perplexity 从 dense RTN W4A4 的 6.85 降至 5.57。Rubin GEMM／MoE 测量包含 activation 准备，但仍不是整模型加速；编码和 metadata 也可能比 dense W4A4 更慢。VRFP4 是论文命名，不能等同官方 adaptive compression；这里是动态 activation 表示，不是权重剪枝或模型级 sparse attention。",
+      "open_questions": [
+        "跟踪正式版本、扩展硬件验证及端到端收益；无新证据不重报"
+      ]
+    },
+    {
+      "topic_id": "20261204-zenmargin",
+      "category": "inference",
+      "framework_or_vendor": "论文与方法推荐",
+      "title": "ZenMargin：仅对接近峰值的 attention block 补算 FP4 residual",
+      "status": "论文实验",
+      "event_date": "2026-11-29",
+      "canonical_sources": [
+        "https://arxiv.org/abs/2611.39144"
+      ],
+      "last_verified_at": "2026-12-04T00:06:41.096130+00:00",
+      "last_reported_at": "inference/20261204.md#zenmargin",
+      "core_conclusion": "ZenMargin 将 key 做 causal centering 和轻量 Hadamard 变换，再将 KV 拆成共享 scale 的主 FP4 与 residual FP4 两路。prefill 的 margin gate 先读主路，只对可能改变最高分位置的少数 block 补算 residual；decode 复用相同 cache layout，避免重新打包或保留完整 FP16 backup。作者在单张 RTX 5090、多种模型与长上下文下给出测量，并报告 KV 驻留空间比 BF16 低 44%。两路四比特加上 metadata 并非单路四比特的空间成本，kernel TFLOPS 也不能直接转为 serving 提升。其 retrieval 评测与硬件范围明确，尚未证明可直接替代 V4.1 的专用 compressed attention。",
+      "open_questions": [
+        "跟踪正式版本、扩展硬件验证及端到端收益；无新证据不重报"
+      ]
+    },
+    {
+      "topic_id": "20261204-deepinfer",
+      "category": "inference",
+      "framework_or_vendor": "DeepInfer",
+      "title": "重点推荐：V4.1 runtime 更新覆盖 SM100 与 Ascend 950DT",
+      "status": "已合入主分支",
+      "event_date": "2026-12-01",
+      "canonical_sources": [
+        "https://github.com/deepseek-ai/DeepInfer/commit/700814822b63fd04b73146b7deb346380cd90351"
+      ],
+      "last_verified_at": "2026-12-04T00:06:41.096130+00:00",
+      "last_reported_at": "inference/20261204.md#deepinfer",
+      "core_conclusion": "官方公开提交更新了 V4.1 inference runtime：Ascend 路径加入 fused attention、Mega Gate、Mega-MHC、FP8 einsum output 和 native DeepSelect，同时以 UDMA 改善 EPLB expert shuffle、以 hugepages 调整 KV 分配。runtime 将 target sampling／verification 纳入设备 graph，并合并小型 pinned-host I/O，减少 CPU 调度和传输碎片，还让 prefill 后处理与模型执行重叠。新基准分别使用 SM100 的 4 卡 prefill／64 卡 decode，以及 Ascend 的 8 卡 prefill／64 卡 decode，不能据图直接做同卡数跨平台排名。公开交付仍是 offline inference 核心，不包含完整 KV cache 服务、分离部署控制面与负载均衡；本次也未验证整套生产 serving。",
+      "open_questions": [
+        "跟踪正式版本、扩展硬件验证及端到端收益；无新证据不重报"
+      ]
+    },
+    {
+      "topic_id": "20261204-eplb",
+      "category": "inference",
+      "framework_or_vendor": "vLLM",
+      "title": "V4.1 ROCm MegaMoE 接通动态 EPLB",
+      "status": "已合入主分支",
+      "event_date": "2026-11-29",
+      "canonical_sources": [
+        "https://github.com/vllm-project/vllm/pull/70258"
+      ],
+      "last_verified_at": "2026-12-04T00:06:41.096130+00:00",
+      "last_reported_at": "inference/20261204.md#eplb",
+      "core_conclusion": "AITER MegaMoE 现在可启用 EPLB：expert-major 权重视图支持原地迁移，route 映射与负载记录融合，避免迁移后破坏既有 weight pointer 和 graph。目标是缓解最忙 EP rank 决定整个 MegaMoE 步耗的问题，而不是改变 checkpoint 位宽。作者的 DEP8、AgentX 并发 512 测量报告交互性改善，但同时依赖按 layer 判断负载不均衡的配套修复，不能把全部收益归给单个 PR。DSpark draft expert 尚不参与 ROCm rebalance，关闭 EPLB 时保留原路径。该支持针对 V4.1，不能据共用文件名扩展成 V4 同样可用。",
+      "open_questions": [
+        "跟踪正式版本、扩展硬件验证及端到端收益；无新证据不重报"
+      ]
+    },
+    {
+      "topic_id": "20261204-rubin-numerics",
+      "category": "inference",
+      "framework_or_vendor": "vLLM",
+      "title": "重点推荐：V4.1 Rubin decode 改用 K=64 MMA 恢复数值一致性",
+      "status": "已合入主分支",
+      "event_date": "2026-12-01",
+      "canonical_sources": [
+        "https://github.com/vllm-project/vllm/pull/70867"
+      ],
+      "last_verified_at": "2026-12-04T00:06:41.096130+00:00",
+      "last_reported_at": "inference/20261204.md#rubin-numerics",
+      "core_conclusion": "specialized decode 的 routed-expert GEMM 原先沿用 Blackwell K=32 MMA，在 Rubin 上无法逐位匹配 FlashInfer 的 TRT-LLM-gen tactic。修复在 SM107 使用 K=64 block-scaled MMA，并按其 packed E2M1 operand 与 TMEM 跨度调整读取；Blackwell 保留旧路径。关键不是结果 dtype 相同，而是 64 项乘积的舍入不等同两次 32 项累加，必须连同 K 顺序和 split-K 约束一起匹配。作者测试从 Rubin 上 37 项失败变为 146 项通过，另有 51 项因 GB300 专属 tactic 跳过；未在 SM103 重跑。它是数值一致性修复，没有独立 serving 加速结论。",
+      "open_questions": [
+        "跟踪正式版本、扩展硬件验证及端到端收益；无新证据不重报"
+      ]
+    },
+    {
+      "topic_id": "20261204-shardq",
+      "category": "inference",
+      "framework_or_vendor": "vLLM",
+      "title": "V4.1 ROCm ShardQ prefill indexer",
+      "status": "已合入；窗口外补录",
+      "event_date": "2026-11-25 · 前期遗漏补充",
+      "canonical_sources": [
+        "https://github.com/vllm-project/vllm/pull/65555"
+      ],
+      "last_verified_at": "2026-12-04T00:06:41.096130+00:00",
+      "last_reported_at": "inference/20261204.md#shardq",
+      "core_conclusion": "每个 TP rank 仅给自己的 query token slice 计算 sparse-indexer score，包括两级 candidate layer，再 all-gather 紧凑 int32 top-k 并恢复 token 顺序。attention 仍按 head 分片，因而不能把它理解成整个 attention 的 token parallel。作者在 MI355X、TP4、MXFP4 indexer cache 的 1M 单 prompt 上报告 TTFT 下降约 20%，短 prompt 与常规 AgentX 负载则大体持平。FP8 indexer cache、关闭 SWA bounded replay 的更大降幅属于另一配置。实现受 TP、DCP／PCP 和 graph 模式约束，其主要价值是长上下文重复评分的消除。",
+      "open_questions": [
+        "跟踪正式版本、扩展硬件验证及端到端收益；无新证据不重报"
+      ]
+    },
+    {
+      "topic_id": "20261204-opus",
+      "category": "inference",
+      "framework_or_vendor": "SGLang",
+      "title": "V4.1 MI355X：OPUS MXFP4 indexer 复用 key tile",
+      "status": "已合入主分支",
+      "event_date": "2026-12-02",
+      "canonical_sources": [
+        "https://github.com/sgl-project/sglang/pull/52769"
+      ],
+      "last_verified_at": "2026-12-04T00:06:41.096130+00:00",
+      "last_reported_at": "inference/20261204.md#opus",
+      "core_conclusion": "low-ratio prefill indexer 新增可选 AITER OPUS 路径，让一个 wave 对同一请求的多个 query row 复用 key tile，并为所需 scale layout 做适配，降低重复供数。它替换的是 indexer logits kernel，不改变模型的 top-k 语义或整个 attention 算法。作者在 2×MI355X、DEP2 上将指定长上下文每层 logits 时间从 4.80 ms 降至 3.30 ms，完整 prefill step 的下降明显更小；另有 HiCache 高并发 serving 测量。该开关默认关闭，并检查安装的 AITER 是否提供 OPUS operator。公开精度和检索检查支持该配置，不能推断所有上下文与并行布局均等收益。",
+      "open_questions": [
+        "跟踪正式版本、扩展硬件验证及端到端收益；无新证据不重报"
+      ]
+    },
+    {
+      "topic_id": "20261204-hicache",
+      "category": "inference",
+      "framework_or_vendor": "SGLang",
+      "title": "V4.1 Ascend A5：HiCache L2 接通 compressed KV 与 DSpark",
+      "status": "已合入主分支",
+      "event_date": "2026-12-02",
+      "canonical_sources": [
+        "https://github.com/sgl-project/sglang/pull/53204"
+      ],
+      "last_verified_at": "2026-12-04T00:06:41.096130+00:00",
+      "last_reported_at": "inference/20261204.md#hicache",
+      "core_conclusion": "这次修复把 NPU 多维 indexer page 规范为完整逻辑页，正确计算 page bytes，并为 C1/C2 KV、indexer K/scale 分配 host blocks。draft 与 target 的 SWA row width 不同时改用独立 sidecar pool，避免把 V4 draft 的 608-byte row 塞进 V4.1 target 的 544-byte row。其价值是让被驱逐 prefix 可从 host 恢复，减少重复 prefill，而非新增量化格式。A5 公开测试验证各 pool 的传输 CRC，并观察 DSpark prefix cache 命中；baseline 本身存在数值非确定性，greedy text equality 不能作为此次唯一门槛。尚无充分端到端性能比较，不将页级正确性夸成整模型收益。",
+      "open_questions": [
+        "跟踪正式版本、扩展硬件验证及端到端收益；无新证据不重报"
+      ]
+    },
+    {
+      "topic_id": "20261204-h20",
+      "category": "inference",
+      "framework_or_vendor": "SGLang",
+      "title": "V4.1 H20-3e：P/D 并行配置与 indexer 联合优化",
+      "status": "官方机制与测量；窗口外补录",
+      "event_date": "2026-11-19 · 前期遗漏补充",
+      "canonical_sources": [
+        "https://www.lmsys.org/blog/2026-11-19-deepseek-v41-h20"
+      ],
+      "last_verified_at": "2026-12-04T00:06:41.096130+00:00",
+      "last_reported_at": "inference/20261204.md#h20",
+      "core_conclusion": "官方博客组合 prefill CP、decode DP、Breakable CUDA Graph 和 indexer 改进：扩大 score tile 减少重复评分与选择，DSpark verify 的多行 query 复用已从 FP4 解码成 BF16 的 key tile，同时逐行保持 causal 边界。作者在共享长 prefix、并发 24 的工作负载下，最终 P/D 配置相对 TP4 baseline 的 output throughput 达到 2.91 倍。该数字来自整组配置变化，不是某个 FP4 kernel 单独加速；仅改变并行布局时 TTFT 下降而 TPOT 上升。graph capture 还增加启动与显存成本，文章的 colocate 和 P/D 结果不能互换。",
+      "open_questions": [
+        "跟踪正式版本、扩展硬件验证及端到端收益；无新证据不重报"
+      ]
+    },
+    {
+      "topic_id": "20261204-mhc",
+      "category": "inference",
+      "framework_or_vendor": "SGLang",
+      "title": "V4.1 高并发 verify：放宽 mHC 与 MXFP8 autotune 行数限制",
+      "status": "已合入；窗口外补录",
+      "event_date": "2026-11-26 · 前期遗漏补充",
+      "canonical_sources": [
+        "https://github.com/sgl-project/sglang/pull/53032"
+      ],
+      "last_verified_at": "2026-12-04T00:06:41.096130+00:00",
+      "last_reported_at": "inference/20261204.md#mhc",
+      "core_conclusion": "DSpark 将请求数扩成多个 verify row，高并发时每 rank 可超过 1024 行，旧 mHC fused path 与 MXFP8 autotune bucket 因此错过合适执行路径。修复覆盖更大的 verify bucket，并把 V4.1 的 MXFP8 rounding 逻辑放在模型 autotune hook 内，避免影响其他模型。作者组合测量将 decode step 降低约 1.2 ms，mHC 融合／overlap 恢复与 MXFP8 autotune 各贡献约一半；交互性提升比总吞吐更明显。收益取决于大行数 verify 是否触发旧限制，不宜应用到所有 batch，更不能视为更换了 MXFP8 格式。",
+      "open_questions": [
+        "跟踪正式版本、扩展硬件验证及端到端收益；无新证据不重报"
+      ]
+    },
+    {
+      "topic_id": "20261204-a3",
+      "category": "inference",
+      "framework_or_vendor": "SGLang",
+      "title": "V4.1 Ascend A3：W8A8 与 DSpark 适配",
+      "status": "已合入；窗口外补录",
+      "event_date": "2026-11-26 · 前期遗漏补充",
+      "canonical_sources": [
+        "https://github.com/sgl-project/sglang/pull/50205"
+      ],
+      "last_verified_at": "2026-12-04T00:06:41.096130+00:00",
+      "last_reported_at": "inference/20261204.md#a3",
+      "core_conclusion": "实现连接 ModelSlim W8A8 checkpoint 命名、bundled draft 参数以及 A3 的 C1/C2 attention、indexer 和 compressor operator，并恢复 Engram gating 的 QuaRot basis。A3 KV 与 index cache 使用 BF16，不能因权重／activation 是 W8A8 就把 cache 也写成 INT8 或 FP8。DSpark 还处理 TP padding、idle row、固定 verify width 和 draft SWA 容量。公开材料提供 CPU contract 测试及 A3 服务、NPU graph 和 DSpark 可运行的报告，但没有完整数值精度表或定量加速；A5／GPU 回归和端到端 P/D 未由该验证覆盖。",
+      "open_questions": [
+        "跟踪正式版本、扩展硬件验证及端到端收益；无新证据不重报"
+      ]
+    },
+    {
+      "topic_id": "20261204-draftkv",
+      "category": "inference",
+      "framework_or_vendor": "TensorRT-LLM",
+      "title": "重点推荐：V4.1 CTX 计算并传输 DSpark draft KV",
+      "status": "已合入主分支",
+      "event_date": "2026-12-02",
+      "canonical_sources": [
+        "https://github.com/NVIDIA/TensorRT-LLM/pull/22866"
+      ],
+      "last_verified_at": "2026-12-04T00:06:41.096130+00:00",
+      "last_reported_at": "inference/20261204.md#draftkv",
+      "core_conclusion": "CTX worker 仅加载 drafter 所需 KV projection 与 normalization 权重，计算需保留的 draft KV，并沿原生 P/D cache 传输路径交给 GEN。GEN 复用 CSA2 graph-stable page table，以固定可寻址范围和无效页 mask 替代反复读取每请求 block count，减少 draft preparation 的 host 更新。CTX／GEN 必须使用匹配的 draft 配置，并遵守 remote-tail 限制。作者 GB300 组合测量使用固定 draft acceptance，吞吐门槛通过不代表所有延迟更好，其中一个 DEP16 配置 TTFT P50 恶化约 24.5%。最终 rebase 只有静态／等价检查，完整公开版本 GPU 验证边界须保留。",
+      "open_questions": [
+        "跟踪正式版本、扩展硬件验证及端到端收益；无新证据不重报"
+      ]
+    },
+    {
+      "topic_id": "20261204-sm107",
+      "category": "inference",
+      "framework_or_vendor": "TensorRT-LLM",
+      "title": "V4.1 SM107 small-batch decode 专项路径",
+      "status": "已合入；窗口外补录",
+      "event_date": "2026-11-26 · 前期遗漏补充",
+      "canonical_sources": [
+        "https://github.com/NVIDIA/TensorRT-LLM/pull/22694"
+      ],
+      "last_verified_at": "2026-12-04T00:06:41.096130+00:00",
+      "last_reported_at": "inference/20261204.md#sm107",
+      "core_conclusion": "专项适配覆盖 CSA2 direct decode、block selection、Reindex、mHC、Engram gather、低 M projection 和 DSpark Markov exchange，目标是减少小 batch 下多个独立 kernel 与数据准备的成本。NVFP4 MoE FC2 仅在已验证 shape、cubin、scale 与不超过 16 行等条件下启用 CuTe 路径，TP8 Markov exchange 也有严格形状限制。来源中的内部 Hecate 数据包含额外 overlap schedule 和 tactic cache，不能当作该公开 PR 的独立收益。公开测试与源验证之间仍有差异，适合作为 V4.1／Rubin 执行路径研究入口，不作通用加速承诺。",
+      "open_questions": [
+        "跟踪正式版本、扩展硬件验证及端到端收益；无新证据不重报"
+      ]
+    },
+    {
+      "topic_id": "20261204-autoround",
+      "category": "inference",
+      "framework_or_vendor": "AutoRound",
+      "title": "v0.17.0：扩展 scale 配方、格式转换与并行校准",
+      "status": "正式发布",
+      "event_date": "2026-11-27",
+      "canonical_sources": [
+        "https://github.com/intel/auto-round/releases/tag/v0.17.0"
+      ],
+      "last_verified_at": "2026-12-04T00:06:41.096130+00:00",
+      "last_reported_at": "inference/20261204.md#autoround",
+      "core_conclusion": "正式版加入带 global scale 的 NVFP4_E5M3_GS scheme，并提供 LLMC／ModelOpt／Quark NVFP4 到 MXFP4 的转换支持，扩大 checkpoint 进入不同部署栈的路径。TP、LoRA 与 data-parallel block tuning 则面向大 MoE 校准成本；导出时保留配置及超参数，有助于追踪量化配方。版本还纳入 TEQ、RRQ 等算法入口，但这里不将所有累积 PR 都称为本周首次提出。scheme 名称是工具侧约定，不自动证明对应硬件指令已经原生执行；转换后的精度与实际 backend 支持仍需分别核对。research QAT／QAD 支持也不能视为生产训练保证。",
+      "open_questions": [
+        "跟踪正式版本、扩展硬件验证及端到端收益；无新证据不重报"
+      ]
+    },
+    {
+      "topic_id": "20261204-cutlass",
+      "category": "gpu",
+      "framework_or_vendor": "NVIDIA",
+      "title": "重点推荐：CUTLASS 4.9.0 将 Rubin sparse FP4 与细粒度供数接口公开化",
+      "status": "正式发布",
+      "event_date": "2026-12-02",
+      "canonical_sources": [
+        "https://github.com/NVIDIA/cutlass/releases/tag/v4.9.0"
+      ],
+      "last_verified_at": "2026-12-04T00:06:41.096130+00:00",
+      "last_reported_at": "gpu/20261204.md#cutlass",
+      "core_conclusion": "正式版在 CuTe DSL／Primitives 提供 2:4 structured sparse FP4 MMA 与示例，同时新增 TMA load validity reporting、共享内存 ring buffer、提前释放 A operand 的 tcgen05 commit variant，以及 packed FP6 K=64 MMA。它们让 kernel 可按数据就绪情况同步，并分离 A/B 供数流水，减少低延迟执行中的等待。这里核实的是接口和示例落地，不能据此声称任意模型已自动使用 activation sparsity，或获得同等端到端加速。升级还含 breaking correctness fix：device-dynamic TMA tensor 必须显式更新；部分 Rubin packed mixed-input primitive 仍有已知错误代码生成限制。",
+      "open_questions": [
+        "跟踪正式版本、扩展硬件验证及端到端收益；无新证据不重报"
+      ]
+    },
+    {
+      "topic_id": "20261204-locality",
+      "category": "gpu",
+      "framework_or_vendor": "NVIDIA",
+      "title": "TensorRT-LLM：MXFP8 fused FC12 按 Rubin locality domain 划分",
+      "status": "已合入主分支",
+      "event_date": "2026-12-02",
+      "canonical_sources": [
+        "https://github.com/NVIDIA/TensorRT-LLM/pull/21708"
+      ],
+      "last_verified_at": "2026-12-04T00:06:41.096130+00:00",
+      "last_reported_at": "gpu/20261204.md#locality",
+      "core_conclusion": "实现让 MXFP8 fused FC12 MoE 在 Rubin 的 locality domain 内组织工作，配套规划器与 workspace 分区管理，减少跨 domain 的数据访问。它优化的是物理放置与调度，不是压缩数值或删去 activation；与 2:4 sparsity、KV quantization 应分别理解。作者算子测量表明部分 decode token 数可节省约 5%—20%，但极小 token 数可能变慢，16K rows 的 prefill 比 full-GPU 路径约慢 20%。因此其选择逻辑面向 generation engine，不能一概替换 prefill。公开 H100 测试会跳过 SM107 专属项，不能将这些通过数当作 Rubin 硬件覆盖。",
+      "open_questions": [
+        "跟踪正式版本、扩展硬件验证及端到端收益；无新证据不重报"
+      ]
+    },
+    {
+      "topic_id": "20261204-smallm",
+      "category": "gpu",
+      "framework_or_vendor": "NVIDIA",
+      "title": "FlashInfer Rubin small-M MXFP8 specialized backend",
+      "status": "已合入；窗口外补录",
+      "event_date": "2026-11-24 · 前期遗漏补充",
+      "canonical_sources": [
+        "https://github.com/flashinfer-ai/flashinfer/pull/9588"
+      ],
+      "last_verified_at": "2026-12-04T00:06:41.096130+00:00",
+      "last_reported_at": "gpu/20261204.md#smallm",
+      "core_conclusion": "specialized backend 消费 E4M3 数据和 block-32 UE8M0 scale，用融合转换将值缩放为 BF16，再执行 BF16 MMA、FP32 accumulation，输出 BF16。这条路径说明小 M GEMM 的供数和 launch 成本可能比名义位宽更重要；MXFP8 输入不意味着内部每级都是 FP8 MMA。自动路由只覆盖同时胜过 release 与 autotuned main 的精确 shape 白名单，显式指定时不支持的 shape 会报错。作者给出 CUDA Graph 下的单算子测量，尚不能换算成整模型加速，且双 GPU 非当前设备测试存在验证缺口。",
+      "open_questions": [
+        "跟踪正式版本、扩展硬件验证及端到端收益；无新证据不重报"
+      ]
+    },
+    {
+      "topic_id": "20261204-amd-glm",
+      "category": "gpu",
+      "framework_or_vendor": "AMD",
+      "title": "MI300X／MI325X：MXFP4 checkpoint 的价值主要在 decode KV 容量",
+      "status": "官方机制解读／新增公开测量",
+      "event_date": "2026-12-02",
+      "canonical_sources": [
+        "https://rocm.blogs.amd.com/software-tools-optimization/di-glm53-mxfp4/README.html"
+      ],
+      "last_verified_at": "2026-12-04T00:06:41.096130+00:00",
+      "last_reported_at": "gpu/20261204.md#amd-glm",
+      "core_conclusion": "AMD 新博客解释 GLM-5.3-Flash 在 gfx942 上如何使用 MXFP4 checkpoint：prefill 可把权重精确转换成 FP8 block 执行，decode 保留四比特 weight storage 并配合 BF16 activation。它不依赖 MI300 原生 FP4 MMA，也不同于 MI350 的原生 activation 量化 recipe。释放的权重空间可容纳更多长上下文请求，但只有 KV capacity 成为瓶颈才转化为收益；中等并发 AgentX 与 FP8 基本持平。MI300X 的容量测试还出现 TTFT 降低而 TPOT 上升、总吞吐不变。文中部分服务修复仍在固定 public branch，测量早于文章发布，本期按机制解读／新增公开测量推荐。",
+      "open_questions": [
+        "跟踪正式版本、扩展硬件验证及端到端收益；无新证据不重报"
+      ]
+    },
+    {
+      "topic_id": "20261204-intel",
+      "category": "gpu",
+      "framework_or_vendor": "Intel",
+      "title": "Xe2 MXFP4 与 Xeon W8A8：同一 serving API 下的不同执行路径",
+      "status": "官方联合机制解读",
+      "event_date": "2026-11-27",
+      "canonical_sources": [
+        "https://www.lmsys.org/blog/2026-11-27-sglang-intel"
+      ],
+      "last_verified_at": "2026-12-04T00:06:41.096130+00:00",
+      "last_reported_at": "gpu/20261204.md#intel",
+      "core_conclusion": "Intel 与 SGLang 的联合技术文章拆解 CPU 和 GPU 路径：Xeon 结合 AMX、线程绑定与 NUMA locality，支持相应 W8A8 INT8 checkpoint；Xe2／BMG 的 MoE 则在显存中保留 MXFP4 expert，kernel 内按 tile 解包并缩放到 BF16，再与 16-bit activation 计算。每 32 个权重的 value 与 scale 合计 17 bytes 是未计 padding 的存储账，不能直接当作实际显存或速度比。文中明确该 Xe2 expert parallel 尚未验证，异构 EPD 仅是架构示意。它的价值是澄清平台边界和 W4A16 执行机制，不是本周新增统一的原生 FP4 硬件能力。",
+      "open_questions": [
+        "跟踪正式版本、扩展硬件验证及端到端收益；无新证据不重报"
+      ]
     }
   ],
   "watchlist": [
     {
       "topic_id": "RUBIN-ADAPTIVE-COMPRESSION",
-      "status": "historical claims not revalidated; no new claim this issue",
+      "status": "官方旧机制已确认；本期新增 CUTLASS sparse FP4 接口与研究补录",
       "last_reported_at": "gpu/0928.md",
       "open_questions": [
-        "产品命名与公开压缩机制的直接证据；物理执行粒度与端到端收益"
+        "继续跟踪 adaptive compression 的新执行证据与端到端收益；不混同 VRFP4 论文命名"
+      ],
+      "last_verified_at": "2026-12-04T00:06:41.096130+00:00",
+      "canonical_sources": [
+        "https://developer.nvidia.com/blog/inside-nvidia-rubin-gpu-architecture-powering-the-era-of-agentic-ai/"
       ]
     },
     {
       "topic_id": "DEEPINFER-PUBLIC-RUNTIME",
-      "last_verified_at": "2026-10-30T08:16:04.349049+00:00",
-      "last_verified_commit": "553741557a57df44a46fb3ab72b6aafeaf945337",
-      "status": "Only strict boolean parsing changed in window; no new capability claim",
-      "last_reported_at": "https://github.com/charmin161/low-bit-llm-updates-weedky/blob/23f98d9a2002cd451acfe09973d38f3658cbc4a1/inference/20261030.md",
+      "last_verified_at": "2026-12-04T00:06:41.096130+00:00",
+      "last_verified_commit": "700814822b63fd04b73146b7deb346380cd90351",
+      "status": "本期 runtime 更新已核验并报道",
+      "last_reported_at": "inference/20261204.md#deepinfer",
       "open_questions": [
         "官方完整 serving 交付和支持范围变化"
       ]
@@ -2174,50 +2586,55 @@
     "gpu/20261030.md",
     "weekly/20261106.md",
     "weekly/20261113.md",
-    "weekly/20261120.md"
+    "weekly/20261120.md",
+    "20261030",
+    "20261106",
+    "20261113",
+    "20261120",
+    "20261127"
   ],
   "coverage_counts": {
-    "NVIDIA/TransformerEngine": 26,
-    "NVIDIA/Megatron-LM": 67,
-    "deepspeedai/DeepSpeed": 43,
+    "NVIDIA/TransformerEngine": 25,
+    "NVIDIA/Megatron-LM": 91,
+    "deepspeedai/DeepSpeed": 19,
     "pytorch/pytorch": 100,
     "pytorch/ao": 2,
-    "NVIDIA/Model-Optimizer": 24,
+    "NVIDIA/Model-Optimizer": 44,
     "vllm-project/llm-compressor": 8,
-    "intel/auto-round": 16,
+    "intel/auto-round": 7,
     "vllm-project/vllm": 100,
     "sgl-project/sglang": 100,
     "NVIDIA/TensorRT-LLM": 100,
     "ggml-org/llama.cpp": 100,
-    "deepseek-ai/DeepInfer": 0,
+    "deepseek-ai/DeepInfer": 2,
     "flashinfer-ai/flashinfer": 100,
-    "Dao-AILab/flash-attention": 10,
-    "deepseek-ai/DeepGEMM": 1,
-    "deepseek-ai/FlashMLA": 1,
+    "Dao-AILab/flash-attention": 13,
+    "deepseek-ai/DeepGEMM": 0,
+    "deepseek-ai/FlashMLA": 3,
     "IST-DASLab/marlin": 0,
-    "triton-lang/triton": 40,
-    "NVIDIA/cutlass": 9,
+    "triton-lang/triton": 47,
+    "NVIDIA/cutlass": 4,
     "ROCm/aiter": 100,
     "uxlfoundation/oneDNN": 100,
-    "deepseek-ai/DeepEP": 0,
-    "NVIDIA/nccl": 8,
-    "ROCm/mori": 30,
-    "LMCache/LMCache": 88,
+    "deepseek-ai/DeepEP": 1,
+    "NVIDIA/nccl": 0,
+    "ROCm/mori": 25,
+    "LMCache/LMCache": 75,
     "ai-dynamo/dynamo": 100
   },
   "schema_version": 1,
-  "issue": "20261127",
+  "issue": "20261204",
   "timezone": "Asia/Shanghai",
-  "scheduled_at": "2026-11-27T08:00:00+08:00",
-  "window_start": "2026-11-20T08:00:00+08:00",
-  "window_end_exclusive": "2026-11-27T08:00:00+08:00",
-  "verified_at": "2026-11-27T00:05:17.748810+00:00",
+  "scheduled_at": "2026-12-04T08:00:00+08:00",
+  "window_start": "2026-11-27T08:00:00+08:00",
+  "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+  "verified_at": "2026-12-04T00:06:41.096130+00:00",
   "coverage_limitations": [
-    "CANN公告正文提取失败，TorchAO Ascend GitCode HTTP418",
-    "高提交量仓库至多100条抽样，配合定向PR、release和博客；非穷尽",
-    "搜索索引可能滞后；已以固定提交修正SGLang INT8缓存旧描述"
+    "高提交量仓库抽样非穷尽，核心方向定向搜索补足",
+    "CANN 最新原始技术公告、AWS Trainium4 细节覆盖不足",
+    "slime 检索入口 HTTP422，未据此断言无更新"
   ],
-  "publication_date": "2026-11-27",
+  "publication_date": "2026-12-04",
   "issue_history": [
     {
       "issue": "20261023",
@@ -2341,27 +2758,59 @@
         "20261120-flashinfer-invariant",
         "20261120-onednn-prob"
       ]
+    },
+    {
+      "issue": "20261127",
+      "window_start": "2026-11-20T08:00:00+08:00",
+      "window_end_exclusive": "2026-11-27T08:00:00+08:00",
+      "publication_date": "2026-11-27",
+      "current_topic_ids": [
+        "20261127-ds-subchannel",
+        "20261127-te-grouped",
+        "20261127-megatron-ce",
+        "20261127-ploq",
+        "20261127-midmax",
+        "20261127-loomkv",
+        "20261127-vllm-mi300",
+        "20261127-ascend-int8",
+        "20261127-sglang-pd",
+        "20261127-gptq-fused",
+        "20261127-trt-release",
+        "20261127-amd-tdm",
+        "20261127-amd-flashinfer",
+        "20261127-mori-formats",
+        "20261127-aiter-kv1250",
+        "20261127-nv-register",
+        "20261127-flashinfer-release",
+        "20261127-onednn-preconvert"
+      ]
     }
   ],
   "current_topic_ids": [
-    "20261127-ds-subchannel",
-    "20261127-te-grouped",
-    "20261127-megatron-ce",
-    "20261127-ploq",
-    "20261127-midmax",
-    "20261127-loomkv",
-    "20261127-vllm-mi300",
-    "20261127-ascend-int8",
-    "20261127-sglang-pd",
-    "20261127-gptq-fused",
-    "20261127-trt-release",
-    "20261127-amd-tdm",
-    "20261127-amd-flashinfer",
-    "20261127-mori-formats",
-    "20261127-aiter-kv1250",
-    "20261127-nv-register",
-    "20261127-flashinfer-release",
-    "20261127-onednn-preconvert"
+    "20261204-traffic",
+    "20261204-miles-thd",
+    "20261204-miles-amax",
+    "20261204-te-w4a8",
+    "20261204-megatron-mixed",
+    "20261204-vr-sparse",
+    "20261204-zenmargin",
+    "20261204-deepinfer",
+    "20261204-eplb",
+    "20261204-rubin-numerics",
+    "20261204-shardq",
+    "20261204-opus",
+    "20261204-hicache",
+    "20261204-h20",
+    "20261204-mhc",
+    "20261204-a3",
+    "20261204-draftkv",
+    "20261204-sm107",
+    "20261204-autoround",
+    "20261204-cutlass",
+    "20261204-locality",
+    "20261204-smallm",
+    "20261204-amd-glm",
+    "20261204-intel"
   ],
   "revision": 1,
   "research_supplement": {
@@ -4330,5 +4779,1384 @@
     "ai-dynamo/dynamo": 185,
     "pytorch/pytorch": 350
   },
-  "coverage_counts_note": "20261127 default branch window sample counts, capped at 100; not total window counts"
+  "coverage_counts_note": "20261204 window samples capped at 100; core targeted merged PR searches supplement coverage, not exhaustive",
+  "coverage_records_20261204": [
+    {
+      "name": "NVIDIA/TransformerEngine",
+      "source_entry": "https://api.github.com/repos/NVIDIA/TransformerEngine/commits?since=2026-11-27T00:00:00Z&until=2026-12-03T23:59:59Z&per_page=100",
+      "window_start": "2026-11-27T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+      "result": "有入选项",
+      "partial": false,
+      "error": null,
+      "method": "窗口提交抽样；核心方向另做全窗口 merged PR 检索"
+    },
+    {
+      "name": "NVIDIA/Megatron-LM",
+      "source_entry": "https://api.github.com/repos/NVIDIA/Megatron-LM/commits?since=2026-11-27T00:00:00Z&until=2026-12-03T23:59:59Z&per_page=100",
+      "window_start": "2026-11-27T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+      "result": "有入选项",
+      "partial": false,
+      "error": null,
+      "method": "窗口提交抽样；核心方向另做全窗口 merged PR 检索"
+    },
+    {
+      "name": "deepspeedai/DeepSpeed",
+      "source_entry": "https://api.github.com/repos/deepspeedai/DeepSpeed/commits?since=2026-11-27T00:00:00Z&until=2026-12-03T23:59:59Z&per_page=100",
+      "window_start": "2026-11-27T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+      "result": "样本未筛出重要新增；非全量结论",
+      "partial": false,
+      "error": null,
+      "method": "窗口提交抽样；核心方向另做全窗口 merged PR 检索"
+    },
+    {
+      "name": "pytorch/pytorch",
+      "source_entry": "https://api.github.com/repos/pytorch/pytorch/commits?since=2026-11-27T00:00:00Z&until=2026-12-03T23:59:59Z&per_page=100",
+      "window_start": "2026-11-27T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+      "result": "样本未筛出重要新增；非全量结论",
+      "partial": true,
+      "error": null,
+      "method": "窗口提交抽样；核心方向另做全窗口 merged PR 检索"
+    },
+    {
+      "name": "pytorch/ao",
+      "source_entry": "https://api.github.com/repos/pytorch/ao/commits?since=2026-11-27T00:00:00Z&until=2026-12-03T23:59:59Z&per_page=100",
+      "window_start": "2026-11-27T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+      "result": "样本未筛出重要新增；非全量结论",
+      "partial": false,
+      "error": null,
+      "method": "窗口提交抽样；核心方向另做全窗口 merged PR 检索"
+    },
+    {
+      "name": "NVIDIA/Model-Optimizer",
+      "source_entry": "https://api.github.com/repos/NVIDIA/Model-Optimizer/commits?since=2026-11-27T00:00:00Z&until=2026-12-03T23:59:59Z&per_page=100",
+      "window_start": "2026-11-27T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+      "result": "样本未筛出重要新增；非全量结论",
+      "partial": false,
+      "error": null,
+      "method": "窗口提交抽样；核心方向另做全窗口 merged PR 检索"
+    },
+    {
+      "name": "vllm-project/llm-compressor",
+      "source_entry": "https://api.github.com/repos/vllm-project/llm-compressor/commits?since=2026-11-27T00:00:00Z&until=2026-12-03T23:59:59Z&per_page=100",
+      "window_start": "2026-11-27T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+      "result": "样本未筛出重要新增；非全量结论",
+      "partial": false,
+      "error": null,
+      "method": "窗口提交抽样；核心方向另做全窗口 merged PR 检索"
+    },
+    {
+      "name": "intel/auto-round",
+      "source_entry": "https://api.github.com/repos/intel/auto-round/commits?since=2026-11-27T00:00:00Z&until=2026-12-03T23:59:59Z&per_page=100",
+      "window_start": "2026-11-27T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+      "result": "有入选项",
+      "partial": false,
+      "error": null,
+      "method": "窗口提交抽样；核心方向另做全窗口 merged PR 检索"
+    },
+    {
+      "name": "vllm-project/vllm",
+      "source_entry": "https://api.github.com/repos/vllm-project/vllm/commits?since=2026-11-27T00:00:00Z&until=2026-12-03T23:59:59Z&per_page=100",
+      "window_start": "2026-11-27T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+      "result": "有入选项",
+      "partial": true,
+      "error": null,
+      "method": "窗口提交抽样；核心方向另做全窗口 merged PR 检索"
+    },
+    {
+      "name": "sgl-project/sglang",
+      "source_entry": "https://api.github.com/repos/sgl-project/sglang/commits?since=2026-11-27T00:00:00Z&until=2026-12-03T23:59:59Z&per_page=100",
+      "window_start": "2026-11-27T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+      "result": "有入选项",
+      "partial": true,
+      "error": null,
+      "method": "窗口提交抽样；核心方向另做全窗口 merged PR 检索"
+    },
+    {
+      "name": "NVIDIA/TensorRT-LLM",
+      "source_entry": "https://api.github.com/repos/NVIDIA/TensorRT-LLM/commits?since=2026-11-27T00:00:00Z&until=2026-12-03T23:59:59Z&per_page=100",
+      "window_start": "2026-11-27T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+      "result": "有入选项",
+      "partial": true,
+      "error": null,
+      "method": "窗口提交抽样；核心方向另做全窗口 merged PR 检索"
+    },
+    {
+      "name": "ggml-org/llama.cpp",
+      "source_entry": "https://api.github.com/repos/ggml-org/llama.cpp/commits?since=2026-11-27T00:00:00Z&until=2026-12-03T23:59:59Z&per_page=100",
+      "window_start": "2026-11-27T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+      "result": "样本未筛出重要新增；非全量结论",
+      "partial": true,
+      "error": null,
+      "method": "窗口提交抽样；核心方向另做全窗口 merged PR 检索"
+    },
+    {
+      "name": "deepseek-ai/DeepInfer",
+      "source_entry": "https://api.github.com/repos/deepseek-ai/DeepInfer/commits?since=2026-11-27T00:00:00Z&until=2026-12-03T23:59:59Z&per_page=100",
+      "window_start": "2026-11-27T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+      "result": "有入选项",
+      "partial": false,
+      "error": null,
+      "method": "窗口提交抽样；核心方向另做全窗口 merged PR 检索"
+    },
+    {
+      "name": "flashinfer-ai/flashinfer",
+      "source_entry": "https://api.github.com/repos/flashinfer-ai/flashinfer/commits?since=2026-11-27T00:00:00Z&until=2026-12-03T23:59:59Z&per_page=100",
+      "window_start": "2026-11-27T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+      "result": "有入选项",
+      "partial": true,
+      "error": null,
+      "method": "窗口提交抽样；核心方向另做全窗口 merged PR 检索"
+    },
+    {
+      "name": "Dao-AILab/flash-attention",
+      "source_entry": "https://api.github.com/repos/Dao-AILab/flash-attention/commits?since=2026-11-27T00:00:00Z&until=2026-12-03T23:59:59Z&per_page=100",
+      "window_start": "2026-11-27T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+      "result": "样本未筛出重要新增；非全量结论",
+      "partial": false,
+      "error": null,
+      "method": "窗口提交抽样；核心方向另做全窗口 merged PR 检索"
+    },
+    {
+      "name": "deepseek-ai/DeepGEMM",
+      "source_entry": "https://api.github.com/repos/deepseek-ai/DeepGEMM/commits?since=2026-11-27T00:00:00Z&until=2026-12-03T23:59:59Z&per_page=100",
+      "window_start": "2026-11-27T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+      "result": "样本未筛出重要新增；非全量结论",
+      "partial": false,
+      "error": null,
+      "method": "窗口提交抽样；核心方向另做全窗口 merged PR 检索"
+    },
+    {
+      "name": "deepseek-ai/FlashMLA",
+      "source_entry": "https://api.github.com/repos/deepseek-ai/FlashMLA/commits?since=2026-11-27T00:00:00Z&until=2026-12-03T23:59:59Z&per_page=100",
+      "window_start": "2026-11-27T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+      "result": "样本未筛出重要新增；非全量结论",
+      "partial": false,
+      "error": null,
+      "method": "窗口提交抽样；核心方向另做全窗口 merged PR 检索"
+    },
+    {
+      "name": "IST-DASLab/marlin",
+      "source_entry": "https://api.github.com/repos/IST-DASLab/marlin/commits?since=2026-11-27T00:00:00Z&until=2026-12-03T23:59:59Z&per_page=100",
+      "window_start": "2026-11-27T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+      "result": "样本未筛出重要新增；非全量结论",
+      "partial": false,
+      "error": null,
+      "method": "窗口提交抽样；核心方向另做全窗口 merged PR 检索"
+    },
+    {
+      "name": "triton-lang/triton",
+      "source_entry": "https://api.github.com/repos/triton-lang/triton/commits?since=2026-11-27T00:00:00Z&until=2026-12-03T23:59:59Z&per_page=100",
+      "window_start": "2026-11-27T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+      "result": "样本未筛出重要新增；非全量结论",
+      "partial": false,
+      "error": null,
+      "method": "窗口提交抽样；核心方向另做全窗口 merged PR 检索"
+    },
+    {
+      "name": "NVIDIA/cutlass",
+      "source_entry": "https://api.github.com/repos/NVIDIA/cutlass/commits?since=2026-11-27T00:00:00Z&until=2026-12-03T23:59:59Z&per_page=100",
+      "window_start": "2026-11-27T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+      "result": "有入选项",
+      "partial": false,
+      "error": null,
+      "method": "窗口提交抽样；核心方向另做全窗口 merged PR 检索"
+    },
+    {
+      "name": "ROCm/aiter",
+      "source_entry": "https://api.github.com/repos/ROCm/aiter/commits?since=2026-11-27T00:00:00Z&until=2026-12-03T23:59:59Z&per_page=100",
+      "window_start": "2026-11-27T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+      "result": "样本未筛出重要新增；非全量结论",
+      "partial": true,
+      "error": null,
+      "method": "窗口提交抽样；核心方向另做全窗口 merged PR 检索"
+    },
+    {
+      "name": "uxlfoundation/oneDNN",
+      "source_entry": "https://api.github.com/repos/uxlfoundation/oneDNN/commits?since=2026-11-27T00:00:00Z&until=2026-12-03T23:59:59Z&per_page=100",
+      "window_start": "2026-11-27T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+      "result": "样本未筛出重要新增；非全量结论",
+      "partial": true,
+      "error": null,
+      "method": "窗口提交抽样；核心方向另做全窗口 merged PR 检索"
+    },
+    {
+      "name": "deepseek-ai/DeepEP",
+      "source_entry": "https://api.github.com/repos/deepseek-ai/DeepEP/commits?since=2026-11-27T00:00:00Z&until=2026-12-03T23:59:59Z&per_page=100",
+      "window_start": "2026-11-27T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+      "result": "样本未筛出重要新增；非全量结论",
+      "partial": false,
+      "error": null,
+      "method": "窗口提交抽样；核心方向另做全窗口 merged PR 检索"
+    },
+    {
+      "name": "NVIDIA/nccl",
+      "source_entry": "https://api.github.com/repos/NVIDIA/nccl/commits?since=2026-11-27T00:00:00Z&until=2026-12-03T23:59:59Z&per_page=100",
+      "window_start": "2026-11-27T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+      "result": "样本未筛出重要新增；非全量结论",
+      "partial": false,
+      "error": null,
+      "method": "窗口提交抽样；核心方向另做全窗口 merged PR 检索"
+    },
+    {
+      "name": "ROCm/mori",
+      "source_entry": "https://api.github.com/repos/ROCm/mori/commits?since=2026-11-27T00:00:00Z&until=2026-12-03T23:59:59Z&per_page=100",
+      "window_start": "2026-11-27T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+      "result": "样本未筛出重要新增；非全量结论",
+      "partial": false,
+      "error": null,
+      "method": "窗口提交抽样；核心方向另做全窗口 merged PR 检索"
+    },
+    {
+      "name": "LMCache/LMCache",
+      "source_entry": "https://api.github.com/repos/LMCache/LMCache/commits?since=2026-11-27T00:00:00Z&until=2026-12-03T23:59:59Z&per_page=100",
+      "window_start": "2026-11-27T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+      "result": "样本未筛出重要新增；非全量结论",
+      "partial": false,
+      "error": null,
+      "method": "窗口提交抽样；核心方向另做全窗口 merged PR 检索"
+    },
+    {
+      "name": "ai-dynamo/dynamo",
+      "source_entry": "https://api.github.com/repos/ai-dynamo/dynamo/commits?since=2026-11-27T00:00:00Z&until=2026-12-03T23:59:59Z&per_page=100",
+      "window_start": "2026-11-27T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+      "result": "样本未筛出重要新增；非全量结论",
+      "partial": true,
+      "error": null,
+      "method": "窗口提交抽样；核心方向另做全窗口 merged PR 检索"
+    },
+    {
+      "name": "intel/auto-round",
+      "source_entry": "https://api.github.com/repos/intel/auto-round/commits?since=2026-11-27T00:00:00Z&until=2026-12-03T23:59:59Z&per_page=100",
+      "window_start": "2026-11-27T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+      "result": "有入选项",
+      "partial": false,
+      "error": null,
+      "method": "窗口提交抽样；核心方向另做全窗口 merged PR 检索"
+    },
+    {
+      "name": "pytorch/pytorch",
+      "source_entry": "https://api.github.com/repos/pytorch/pytorch/commits?since=2026-11-27T00:00:00Z&until=2026-12-03T23:59:59Z&per_page=100",
+      "window_start": "2026-11-27T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+      "result": "样本未筛出重要新增；非全量结论",
+      "partial": true,
+      "error": null,
+      "method": "窗口提交抽样；核心方向另做全窗口 merged PR 检索"
+    },
+    {
+      "name": "DI Series: Serve More Long-Context Sessions on MI300X and MI325X with 4-bit GLM-5.3-Flash at FP8 Accuracy — ROCm Blogs",
+      "source_entry": "https://rocm.blogs.amd.com/software-tools-optimization/di-glm53-mxfp4/README.html",
+      "window_start": "2026-11-27T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+      "result": "有入选项",
+      "method": "官方入口定向搜索与原文提取",
+      "partial": true
+    },
+    {
+      "name": "cutlass/CHANGELOG.md at main · NVIDIA/cutlass · GitHub",
+      "source_entry": "https://github.com/NVIDIA/cutlass/blob/main/CHANGELOG.md",
+      "window_start": "2026-11-27T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+      "result": "候选/背景；未作入窗事实声明",
+      "method": "官方入口定向搜索与原文提取",
+      "partial": true
+    },
+    {
+      "name": "Quantization - SGLang Documentation",
+      "source_entry": "https://docs.sglang.io/docs/advanced_features/quantization",
+      "window_start": "2026-11-27T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+      "result": "候选/背景；未作入窗事实声明",
+      "method": "官方入口定向搜索与原文提取",
+      "partial": true
+    },
+    {
+      "name": "Nebius Achieves About 13× Higher Throughput per MW on NVIDIA Vera Rubin NVL72",
+      "source_entry": "https://nebius.com/blog/posts/nebius-achieves-nvidia-vera-rubin",
+      "window_start": "2026-11-27T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+      "result": "候选/背景；未作入窗事实声明",
+      "method": "官方入口定向搜索与原文提取",
+      "partial": true
+    },
+    {
+      "name": "Data types and precision support — AMD ROCm 10.1.0",
+      "source_entry": "https://rocm.docs.amd.com/en/latest/reference/precision-support.html",
+      "window_start": "2026-11-27T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+      "result": "候选/背景；未作入窗事实声明",
+      "method": "官方入口定向搜索与原文提取",
+      "partial": true
+    },
+    {
+      "name": "FlashInfer on ROCm 10.1: The FlashInfer API with Automatic Kernel Routing",
+      "source_entry": "https://rocm.blogs.amd.com/artificial-intelligence/flashinfer-release3/README.html",
+      "window_start": "2026-11-27T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+      "result": "候选/背景；未作入窗事实声明",
+      "method": "官方入口定向搜索与原文提取",
+      "partial": true
+    },
+    {
+      "name": "Rack-Scale Agentic AI Supercomputer | NVIDIA Vera Rubin NVL72",
+      "source_entry": "https://www.nvidia.com/en-us/data-center/vera-rubin-nvl72/",
+      "window_start": "2026-11-27T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+      "result": "候选/背景；未作入窗事实声明",
+      "method": "官方入口定向搜索与原文提取",
+      "partial": true
+    },
+    {
+      "name": "Quantization — TensorRT LLM",
+      "source_entry": "https://nvidia.github.io/TensorRT-LLM/latest/features/quantization.html",
+      "window_start": "2026-11-27T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+      "result": "候选/背景；未作入窗事实声明",
+      "method": "官方入口定向搜索与原文提取",
+      "partial": true
+    },
+    {
+      "name": "FP8 GEMM Optimization on AMD RDNA™ 4 Architecture",
+      "source_entry": "https://rocm.blogs.amd.com/software-tools-optimization/rdna-fp8-gemm/README.html",
+      "window_start": "2026-11-27T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+      "result": "候选/背景；未作入窗事实声明",
+      "method": "官方入口定向搜索与原文提取",
+      "partial": true
+    },
+    {
+      "name": "https://rocm.blogs.amd.com/blog/atom.xml",
+      "source_entry": "https://rocm.blogs.amd.com/blog/atom.xml",
+      "window_start": "2026-11-27T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+      "result": "候选/背景；未作入窗事实声明",
+      "method": "官方入口定向搜索与原文提取",
+      "partial": true
+    },
+    {
+      "name": "CANN 9.2.0 Release Notes",
+      "source_entry": "https://www.hiascend.com/document/detail/en/CANNCommunityEdition/920/softwareinst/releasenote/9.2.0/release-notes_en.md",
+      "window_start": "2026-11-27T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+      "result": "候选/背景；未作入窗事实声明",
+      "method": "官方入口定向搜索与原文提取",
+      "partial": true
+    },
+    {
+      "name": "昇腾社区官网-昇腾万里 让智能无所不及",
+      "source_entry": "https://www.hiascend.com/document/detail/en/CANNCommunityEdition/900/releasenote/release-notes.md",
+      "window_start": "2026-11-27T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+      "result": "候选/背景；未作入窗事实声明",
+      "method": "官方入口定向搜索与原文提取",
+      "partial": true
+    },
+    {
+      "name": "SGLang on Intel Xeon CPUs and Intel GPUs as First-Class Platforms: Execution Paths and Low-Precision Inference - LMSYS Org",
+      "source_entry": "https://www.lmsys.org/blog/2026-11-27-sglang-intel",
+      "window_start": "2026-11-27T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+      "result": "有入选项",
+      "method": "官方入口定向搜索与原文提取",
+      "partial": true
+    },
+    {
+      "name": "AWS raises Trainium4 targets for 2027 launch — CASRAI",
+      "source_entry": "https://casrai.org/news/aws-raises-trainium4-performance-targets-2027-launch-2026",
+      "window_start": "2026-11-27T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+      "result": "候选/背景；未作入窗事实声明",
+      "method": "官方入口定向搜索与原文提取",
+      "partial": true
+    },
+    {
+      "name": "Intel Newsroom | News and Information",
+      "source_entry": "https://www.intel.com/content/www/us/en/newsroom/home.html",
+      "window_start": "2026-11-27T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+      "result": "候选/背景；未作入窗事实声明",
+      "method": "官方入口定向搜索与原文提取",
+      "partial": true
+    },
+    {
+      "name": "\n            \n            TPU Model Design Considerations and Optimization Guide\n            \n            \n            - Google Developers Blog\n            \n        ",
+      "source_entry": "https://developers.googleblog.com/tpu-model-design-considerations-and-optimization-guide",
+      "window_start": "2026-11-27T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+      "result": "候选/背景；未作入窗事实声明",
+      "method": "官方入口定向搜索与原文提取",
+      "partial": true
+    },
+    {
+      "name": "Amazon’s Trainium4 chip is due to start delivery in 2027 - Sulat AI & Tech News",
+      "source_entry": "https://news.sulat.com/2026/12/01/amazon-trainium4",
+      "window_start": "2026-11-27T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+      "result": "候选/背景；未作入窗事实声明",
+      "method": "官方入口定向搜索与原文提取",
+      "partial": true
+    },
+    {
+      "name": "Announcing new Amazon EC2 compute optimized C9a instances (Preview)   - AWS",
+      "source_entry": "https://aws.amazon.com/about-aws/whats-new/2026/11/ec2-c9a-instances-preview/",
+      "window_start": "2026-11-27T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+      "result": "候选/背景；未作入窗事实声明",
+      "method": "官方入口定向搜索与原文提取",
+      "partial": true
+    },
+    {
+      "name": "AWS re:Invent 登場 Trainium4與3SR雙晶片+代理式資安受矚目 | 科技產業 | 產經 | 聯合新聞網",
+      "source_entry": "https://udn.com/news/story/7240/9914721",
+      "window_start": "2026-11-27T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+      "result": "候选/背景；未作入窗事实声明",
+      "method": "官方入口定向搜索与原文提取",
+      "partial": true
+    },
+    {
+      "name": "AWS re:Invent CEO Keynote: New AI Chips, Nvidia GPUs And Trainium4",
+      "source_entry": "https://crn.com/news/cloud/2026/aws-reinvent-ceo-keynote-new-ai-chips-nvidia-gpus-and-trainium4",
+      "window_start": "2026-11-27T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+      "result": "候选/背景；未作入窗事实声明",
+      "method": "官方入口定向搜索与原文提取",
+      "partial": true
+    },
+    {
+      "name": "Reducing Memory Traffic in FP4 LLM Training",
+      "source_entry": "https://arxiv.org/html/2611.39032v1",
+      "window_start": "2026-11-27T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+      "result": "有入选项",
+      "method": "官方入口定向搜索与原文提取",
+      "partial": true
+    },
+    {
+      "name": "Release V0.17.0 release · intel/auto-round · GitHub",
+      "source_entry": "https://github.com/intel/auto-round/releases/tag/v0.17.0",
+      "window_start": "2026-11-27T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+      "result": "有入选项",
+      "method": "官方入口定向搜索与原文提取",
+      "partial": true
+    },
+    {
+      "name": "[2611.04323] FP4Quant: Efficient 4-Bit Communication Compression for Model-Parallel LLM Training",
+      "source_entry": "https://arxiv.org/abs/2611.04323",
+      "window_start": "2026-11-27T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+      "result": "候选/背景；未作入窗事实声明",
+      "method": "官方入口定向搜索与原文提取",
+      "partial": true
+    },
+    {
+      "name": "[2611.04376] Aligning Training and Rollout Policies for End-to-End FP4 RL on Mixture-of-Experts LLMs",
+      "source_entry": "https://arxiv.org/abs/2611.04376",
+      "window_start": "2026-11-27T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+      "result": "候选/背景；未作入窗事实声明",
+      "method": "官方入口定向搜索与原文提取",
+      "partial": true
+    },
+    {
+      "name": "(Part 1) Pre-training with float8",
+      "source_entry": "https://docs.pytorch.org/ao/main/eager_tutorials/pretraining.html",
+      "window_start": "2026-11-27T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+      "result": "候选/背景；未作入窗事实声明",
+      "method": "官方入口定向搜索与原文提取",
+      "partial": true
+    },
+    {
+      "name": "Releases · NVIDIA/Model-Optimizer · GitHub",
+      "source_entry": "https://github.com/NVIDIA/Model-Optimizer/releases",
+      "window_start": "2026-11-27T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+      "result": "候选/背景；未作入窗事实声明",
+      "method": "官方入口定向搜索与原文提取",
+      "partial": true
+    },
+    {
+      "name": "Model-Optimizer/CHANGELOG.rst at main · NVIDIA/Model-Optimizer · GitHub",
+      "source_entry": "https://github.com/NVIDIA/Model-Optimizer/blob/main/CHANGELOG.rst",
+      "window_start": "2026-11-27T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+      "result": "候选/背景；未作入窗事实声明",
+      "method": "官方入口定向搜索与原文提取",
+      "partial": true
+    },
+    {
+      "name": "Add subchannel FP8/INT8 quantized training for nn.Linear and AutoEP experts by PKUWZP · Pull Request #9131 · deepspeedai/DeepSpeed · GitHub",
+      "source_entry": "https://github.com/deepspeedai/DeepSpeed/pull/9131",
+      "window_start": "2026-11-27T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+      "result": "候选/背景；未作入窗事实声明",
+      "method": "官方入口定向搜索与原文提取",
+      "partial": true
+    },
+    {
+      "name": "Megatron-LM GPT2 - DeepSpeed",
+      "source_entry": "https://www.deepspeed.ai/tutorials/megatron",
+      "window_start": "2026-11-27T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+      "result": "候选/背景；未作入窗事实声明",
+      "method": "官方入口定向搜索与原文提取",
+      "partial": true
+    },
+    {
+      "name": "ZenMargin: Margin-Refined Two-Limb FP4 Attention for Long-Context Language Models",
+      "source_entry": "https://arxiv.org/abs/2611.39144",
+      "window_start": "2026-11-27T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+      "result": "有入选项",
+      "method": "官方入口定向搜索与原文提取",
+      "partial": true
+    },
+    {
+      "name": "zero-mismatch-rl/cases/deepseek-v4.1-flash/README.md at main · Inferact/zero-mismatch-rl · GitHub",
+      "source_entry": "https://github.com/Inferact/zero-mismatch-rl/blob/main/cases/deepseek-v4.1-flash/README.md",
+      "window_start": "2026-11-27T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+      "result": "候选/背景；未作入窗事实声明",
+      "method": "官方入口定向搜索与原文提取",
+      "partial": true
+    },
+    {
+      "name": "True On-Policy RL: Bit-Exact Rollout and Training with SGLang and Miles | Miles",
+      "source_entry": "https://miles.radixark.com/blogs/true-on-policy-rl-bit-exact-rollout-and-training-with-sglang-and-miles",
+      "window_start": "2026-11-27T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+      "result": "候选/背景；未作入窗事实声明",
+      "method": "官方入口定向搜索与原文提取",
+      "partial": true
+    },
+    {
+      "name": "VR-SparseQuant: Accurate FP4 Quantization with 2:4 Sparsity ...",
+      "source_entry": "https://arxiv.org/html/2611.25717v1",
+      "window_start": "2026-11-27T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+      "result": "有入选项",
+      "method": "官方入口定向搜索与原文提取",
+      "partial": true
+    },
+    {
+      "name": "[2611.25717] VR-SparseQuant: Accurate FP4 Quantization with 2:4 Sparsity on Vera Rubin",
+      "source_entry": "https://arxiv.org/abs/2611.25717",
+      "window_start": "2026-11-27T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+      "result": "候选/背景；未作入窗事实声明",
+      "method": "官方入口定向搜索与原文提取",
+      "partial": true
+    },
+    {
+      "name": "Releases · radixark/miles · GitHub",
+      "source_entry": "https://github.com/radixark/miles/releases",
+      "window_start": "2026-11-27T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+      "result": "候选/背景；未作入窗事实声明",
+      "method": "官方入口定向搜索与原文提取",
+      "partial": true
+    },
+    {
+      "name": "SGLang and Miles Add Day-0 Support for DeepSeek-V4.1 - LMSYS Org",
+      "source_entry": "https://www.lmsys.org/blog/2026-09-10-deepseek-v41",
+      "window_start": "2026-11-27T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+      "result": "候选/背景；未作入窗事实声明",
+      "method": "官方入口定向搜索与原文提取",
+      "partial": true
+    },
+    {
+      "name": "GitHub - radixark/miles: Miles is an enterprise-facing reinforcement learning framework for LLM and VLM post-training, forked from and co-evolving with slime. · GitHub",
+      "source_entry": "https://github.com/radixark/miles",
+      "window_start": "2026-11-27T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+      "result": "候选/背景；未作入窗事实声明",
+      "method": "官方入口定向搜索与原文提取",
+      "partial": true
+    },
+    {
+      "name": "SGLang and Miles on NVIDIA Vera Rubin - LMSYS Org",
+      "source_entry": "https://www.lmsys.org/blog/2026-10-09-vera-rubin",
+      "window_start": "2026-11-27T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+      "result": "候选/背景；未作入窗事实声明",
+      "method": "官方入口定向搜索与原文提取",
+      "partial": true
+    },
+    {
+      "name": "[Feat] Step5: Add DSA indexer and sparse-attention kernels by yhyang201 · Pull Request #54038 · sgl-project/sglang · GitHub",
+      "source_entry": "https://github.com/sgl-project/sglang/pull/54038",
+      "window_start": "2026-11-27T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+      "result": "候选/背景；未作入窗事实声明",
+      "method": "官方入口定向搜索与原文提取",
+      "partial": true
+    },
+    {
+      "name": "Zero Mismatch, Simple Async RL: REINFORCE Zero, DeepSeek-V4.1 and Kimi K3.1 | vLLM Blog",
+      "source_entry": "https://vllm.ai/blog/2026-11-06-zero-mismatch-async-rl",
+      "window_start": "2026-11-27T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+      "result": "候选/背景；未作入窗事实声明",
+      "method": "官方入口定向搜索与原文提取",
+      "partial": true
+    },
+    {
+      "name": "GitHub - deepseek-ai/DeepInfer: DeepInfer: High-performance, large-scale inference framework for DeepSeek models · GitHub",
+      "source_entry": "https://github.com/deepseek-ai/DeepInfer",
+      "window_start": "2026-11-27T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+      "result": "候选/背景；未作入窗事实声明",
+      "method": "官方入口定向搜索与原文提取",
+      "partial": true
+    },
+    {
+      "name": "GitHub - deepseek-ai/DeepInfer: DeepInfer: High-performance, large-scale inference framework for DeepSeek models · GitHub",
+      "source_entry": "https://github.com/deepseek-ai/deepinfer",
+      "window_start": "2026-11-27T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+      "result": "候选/背景；未作入窗事实声明",
+      "method": "官方入口定向搜索与原文提取",
+      "partial": true
+    },
+    {
+      "name": "DeepSeek-V4.1 - SGLang Documentation",
+      "source_entry": "https://docs.sglang.io/cookbook/autoregressive/DeepSeek/DeepSeek-V4_1",
+      "window_start": "2026-11-27T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+      "result": "候选/背景；未作入窗事实声明",
+      "method": "官方入口定向搜索与原文提取",
+      "partial": true
+    },
+    {
+      "name": "Releases · flashinfer-ai/flashinfer · GitHub",
+      "source_entry": "https://github.com/flashinfer-ai/flashinfer/releases",
+      "window_start": "2026-11-27T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+      "result": "候选/背景；未作入窗事实声明",
+      "method": "官方入口定向搜索与原文提取",
+      "partial": true
+    },
+    {
+      "name": "Release Release v0.7.6 · flashinfer-ai/flashinfer · GitHub",
+      "source_entry": "https://github.com/flashinfer-ai/flashinfer/releases/tag/v0.7.6",
+      "window_start": "2026-11-27T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+      "result": "候选/背景；未作入窗事实声明",
+      "method": "官方入口定向搜索与原文提取",
+      "partial": true
+    },
+    {
+      "name": "update: inference runtime, dependencies and docs · deepseek-ai/DeepInfer@7008148 · GitHub",
+      "source_entry": "https://github.com/deepseek-ai/DeepInfer/commit/700814822b63fd04b73146b7deb346380cd90351",
+      "window_start": "2026-11-27T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+      "result": "有入选项",
+      "method": "官方入口定向搜索与原文提取",
+      "partial": true
+    },
+    {
+      "name": "Server Arguments - SGLang Documentation",
+      "source_entry": "https://docs.sglang.io/docs/advanced_features/server_arguments",
+      "window_start": "2026-11-27T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+      "result": "候选/背景；未作入窗事实声明",
+      "method": "官方入口定向搜索与原文提取",
+      "partial": true
+    },
+    {
+      "name": "xtier/docs/changelog.md at main · a775828b-dot/xtier · GitHub",
+      "source_entry": "https://github.com/a775828b-dot/xtier/blob/main/docs/changelog.md",
+      "window_start": "2026-11-27T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+      "result": "候选/背景；未作入窗事实声明",
+      "method": "官方入口定向搜索与原文提取",
+      "partial": true
+    },
+    {
+      "name": "AI Daily: DeepSeek cache recovery leases fewer pages, and 950DT loads expert layouts directly · LLMNews",
+      "source_entry": "https://ai-v5.github.io/LLMNews/en/2026/11/29/ai-daily-kv-lease-eplb-verify/",
+      "window_start": "2026-11-27T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+      "result": "候选/背景；未作入窗事实声明",
+      "method": "官方入口定向搜索与原文提取",
+      "partial": true
+    },
+    {
+      "name": "DeepInfer/doc/inference_deployment_qa.md at main · deepseek-ai/DeepInfer · GitHub",
+      "source_entry": "https://github.com/deepseek-ai/DeepInfer/blob/main/doc/inference_deployment_qa.md",
+      "window_start": "2026-11-27T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+      "result": "候选/背景；未作入窗事实声明",
+      "method": "官方入口定向搜索与原文提取",
+      "partial": true
+    }
+  ],
+  "research_supplement_20261204": {
+    "targeted_searches": [
+      {
+        "query": "repo:vllm-project/vllm is:pr is:merged merged:2026-11-27T00:00:00Z..2026-12-03T23:59:59Z V4.1",
+        "total": 33,
+        "items": [
+          {
+            "title": "[Rust Frontend][DeepSeek V4] Encode special-token spellings in client text as plain text",
+            "url": "https://github.com/vllm-project/vllm/pull/71019"
+          },
+          {
+            "title": "[ROCm][Bugfix][MoRIIO] Allow circular-buffer groups without mamba in WRITE mode",
+            "url": "https://github.com/vllm-project/vllm/pull/71056"
+          },
+          {
+            "title": "[Rust Frontend] Share one special-token prompt writer between GLM-5 and DeepSeek",
+            "url": "https://github.com/vllm-project/vllm/pull/70796"
+          },
+          {
+            "title": "[Rust Frontend][DeepSeek V4.1] Encode special-token spellings in client text as plain text",
+            "url": "https://github.com/vllm-project/vllm/pull/70271"
+          },
+          {
+            "title": "[Rust Frontend] Encode ordinary text with fastokens' own encode_ordinary",
+            "url": "https://github.com/vllm-project/vllm/pull/70737"
+          },
+          {
+            "title": "[Governance] Add Fangzhou-Ai as committer for AMD GPU / ROCm",
+            "url": "https://github.com/vllm-project/vllm/pull/71683"
+          },
+          {
+            "title": "[ROCm][Perf][DSv4.1] Support dynamic EPLB with AITER MegaMoE",
+            "url": "https://github.com/vllm-project/vllm/pull/70258"
+          },
+          {
+            "title": "[Bugfix][DeepSeek-V4.1] Use Rubin's K=64 block-scaled MMA in specialized-decode routed-expert GEMMs",
+            "url": "https://github.com/vllm-project/vllm/pull/70867"
+          },
+          {
+            "title": "[Bugfix][DeepSeek v4.1] Align with `deepseek-recipe`: treat special tokens as plain text when part of user message or content read",
+            "url": "https://github.com/vllm-project/vllm/pull/68468"
+          },
+          {
+            "title": "[Doc][ROCm] DeepSeek-V4.1-Flash: enable adaptive DSpark verification on MI300X, MI325X, MI350X and MI355X",
+            "url": "https://github.com/vllm-project/vllm/pull/67930"
+          },
+          {
+            "title": "[Bugfix] Hy4-flash Engram: hash padded-vocab ids as pad, reject microbatching",
+            "url": "https://github.com/vllm-project/vllm/pull/69404"
+          },
+          {
+            "title": "[Fast Start] Support DP-shared pinned Qwen4Exp PLE tables in preload daemon",
+            "url": "https://github.com/vllm-project/vllm/pull/70786"
+          },
+          {
+            "title": "[ROCm][DSv4.1] gfx942 large-step MoE for decode steps above the mono limit",
+            "url": "https://github.com/vllm-project/vllm/pull/68033"
+          },
+          {
+            "title": "[ROCm][Kernel] Add AITER Triton MXFP8 linear kernel for CDNA4",
+            "url": "https://github.com/vllm-project/vllm/pull/64089"
+          },
+          {
+            "title": "[ROCm][Bugfix] Gate EPLB rearrangement on per-layer rank load imbalance",
+            "url": "https://github.com/vllm-project/vllm/pull/70343"
+          },
+          {
+            "title": "[Bugfix][Tokenizer] Honor generation controls in DeepSeek V3.2",
+            "url": "https://github.com/vllm-project/vllm/pull/64493"
+          },
+          {
+            "title": "[ROCm][Docker] Install amd-kernels v20261201.00+f59db57 in the vllm-openai image",
+            "url": "https://github.com/vllm-project/vllm/pull/70981"
+          },
+          {
+            "title": "[Feature][EPLB] Run async policy computation in a persistent subprocess",
+            "url": "https://github.com/vllm-project/vllm/pull/68606"
+          },
+          {
+            "title": "[Perf][Model Loader] Stream runai_streamer weights to the GPU on one rank",
+            "url": "https://github.com/vllm-project/vllm/pull/71321"
+          },
+          {
+            "title": "[Bugfix][EPLB] Avoid duplicate profile buffer allocation and skip NCCL profile reservation for `torch_gloo`",
+            "url": "https://github.com/vllm-project/vllm/pull/71076"
+          },
+          {
+            "title": "[DSv4.1][PCP] Support image input",
+            "url": "https://github.com/vllm-project/vllm/pull/64435"
+          },
+          {
+            "title": "[Frontend][Responses] Support client-executed tool search",
+            "url": "https://github.com/vllm-project/vllm/pull/69211"
+          },
+          {
+            "title": "[Bugfix][Frontend] Render image_pil parts in the Inkling chat renderers",
+            "url": "https://github.com/vllm-project/vllm/pull/70511"
+          },
+          {
+            "title": "[Perf][DSA] Rank BF16 prefill indexer logits with DeepSelect by default on SM100",
+            "url": "https://github.com/vllm-project/vllm/pull/66352"
+          },
+          {
+            "title": "[Rust Frontend] Generalize `Tokenizer` encoding over an added-token policy",
+            "url": "https://github.com/vllm-project/vllm/pull/71270"
+          },
+          {
+            "title": "[ROCm] gfx950: use aiter.mqa_logits for the sparse indexer prefill",
+            "url": "https://github.com/vllm-project/vllm/pull/60294"
+          },
+          {
+            "title": "[ROCm] Use aiter.paged_mqa_logits for the sparse indexer decode logits",
+            "url": "https://github.com/vllm-project/vllm/pull/60042"
+          },
+          {
+            "title": "[KV Connector][Bugfix] Mooncake store: do not count scheduled spec-decode drafts in a new request's save length",
+            "url": "https://github.com/vllm-project/vllm/pull/68262"
+          },
+          {
+            "title": "[Rust Frontend] Render gpt-oss Harmony prompts with a native token writer",
+            "url": "https://github.com/vllm-project/vllm/pull/71094"
+          },
+          {
+            "title": "[Rust Frontend] Add `/v1/messages` support",
+            "url": "https://github.com/vllm-project/vllm/pull/64998"
+          },
+          {
+            "title": "[Feature][Rust Frontend] Support mm_payload \"metadata\" in render and metadata-only features in generate",
+            "url": "https://github.com/vllm-project/vllm/pull/68274"
+          },
+          {
+            "title": "[Bugfix][Multimodal] Match multimodal token counts to the processor for Unlimited-OCR, DeepSeek-OCR, MiniCPM-V 4.6 and MiniCPM-OCR",
+            "url": "https://github.com/vllm-project/vllm/pull/68623"
+          },
+          {
+            "title": "[Perf][Sampler] Exact Triton top-k/top-p kernel, ~3x faster",
+            "url": "https://github.com/vllm-project/vllm/pull/66792"
+          }
+        ]
+      },
+      {
+        "query": "repo:sgl-project/sglang is:pr is:merged merged:2026-11-27T00:00:00Z..2026-12-03T23:59:59Z V4.1",
+        "total": 34,
+        "items": [
+          {
+            "title": "[Fix] [NPU] moe: Enable fused clipped SwiGLU outside DeepSeek V4.1",
+            "url": "https://github.com/sgl-project/sglang/pull/54942"
+          },
+          {
+            "title": "[Feat] [NPU] HiCache: support DeepSeek-V4.1 L2 host offload",
+            "url": "https://github.com/sgl-project/sglang/pull/53204"
+          },
+          {
+            "title": "[Feat] [NVIDIA] deepseek-v4.1: Honor --dsa-topk-backend flashinfer in the index-layer top-k",
+            "url": "https://github.com/sgl-project/sglang/pull/50651"
+          },
+          {
+            "title": "[Perf] sgl-router: encode DeepSeek-V4/V4.1 prompts through the L1 tokenizer cache",
+            "url": "https://github.com/sgl-project/sglang/pull/53622"
+          },
+          {
+            "title": "[Fix] cookbook: Synchronize the generated model index",
+            "url": "https://github.com/sgl-project/sglang/pull/54629"
+          },
+          {
+            "title": "[Fix] processor: Regenerate DeepSeek V4 parity fixtures for sgl-deepseek-recipe 0.2.2",
+            "url": "https://github.com/sgl-project/sglang/pull/54423"
+          },
+          {
+            "title": "[Perf] [NPU] deepseek-v4.1: Fuse A3 and A5 mHC pre-mix with CANN V2",
+            "url": "https://github.com/sgl-project/sglang/pull/53057"
+          },
+          {
+            "title": "[Feat] [NPU] deepseek-v4.1: Share index KV across QLI and QSLI for Ascend A5 PD",
+            "url": "https://github.com/sgl-project/sglang/pull/53222"
+          },
+          {
+            "title": "[Doc] cookbook: Render AgentX sidecar-mode launches with their pinned srt-slurm",
+            "url": "https://github.com/sgl-project/sglang/pull/54054"
+          },
+          {
+            "title": "[Perf] [AMD] dsv41: OPUS MXFP4 MQA logits for the low-ratio prefill indexer",
+            "url": "https://github.com/sgl-project/sglang/pull/52769"
+          },
+          {
+            "title": "[Doc] cookbook: Refresh SemiAnalysis AgentX launches to InferenceX main a76d56f2",
+            "url": "https://github.com/sgl-project/sglang/pull/53988"
+          },
+          {
+            "title": "[Perf] [AMD] deepseek-v4.1: Serve group32 FP8 dense linears from a BF16 weight expansion on gfx942",
+            "url": "https://github.com/sgl-project/sglang/pull/51001"
+          },
+          {
+            "title": "[Perf] [AMD] scheduler: DP prefill coalescer mode for the prefill delayer (1/5)",
+            "url": "https://github.com/sgl-project/sglang/pull/51265"
+          },
+          {
+            "title": "[Fix] [AMD] JIT: Port per-token group FP8 quantization v2 to ROCm",
+            "url": "https://github.com/sgl-project/sglang/pull/48620"
+          },
+          {
+            "title": "[Doc] [Ascend] deepseek-v4_1: Add Ascend NPU deployment instructions",
+            "url": "https://github.com/sgl-project/sglang/pull/50985"
+          },
+          {
+            "title": "[Perf] [NVIDIA] fp8: Add Triton block-fp8 GEMM configs for RTX PRO 6000 Server Edition",
+            "url": "https://github.com/sgl-project/sglang/pull/50352"
+          },
+          {
+            "title": "[Fix] moe: Use Marlin for DeepSeek MXFP4 draft experts on SM90 and SM120",
+            "url": "https://github.com/sgl-project/sglang/pull/54518"
+          },
+          {
+            "title": "[Perf] [NVIDIA] megakernel-binding: Skip the Protocol check in megakernel_can_run_graph without a tensor entry",
+            "url": "https://github.com/sgl-project/sglang/pull/51690"
+          },
+          {
+            "title": "[Perf] [AMD] dsv41: Gather routed MXFP8 rows for the DP MoE (5/5)",
+            "url": "https://github.com/sgl-project/sglang/pull/51269"
+          },
+          {
+            "title": "[Perf] mem_cache: Lease only the restore windows on Mooncake lookups",
+            "url": "https://github.com/sgl-project/sglang/pull/53586"
+          },
+          {
+            "title": "[Feat] openai: Support DSV4.1 dynamic tools in Responses and Messages",
+            "url": "https://github.com/sgl-project/sglang/pull/49625"
+          },
+          {
+            "title": "[Doc] cookbook: Add GLM-5.3-Flash AgentX launches and refresh SemiAnalysis AgentX lanes",
+            "url": "https://github.com/sgl-project/sglang/pull/55065"
+          },
+          {
+            "title": "[Refactor] megakernel-binding: Offer the SWA key layout through KvPoolView",
+            "url": "https://github.com/sgl-project/sglang/pull/52920"
+          },
+          {
+            "title": "[Refactor] deepseek: Use native recipe protocol conversion",
+            "url": "https://github.com/sgl-project/sglang/pull/54050"
+          },
+          {
+            "title": "[Perf] multimodal: [sglang-miles] Keep token-space locate_media and layout digests off torch",
+            "url": "https://github.com/sgl-project/sglang/pull/54059"
+          },
+          {
+            "title": "[Perf] [AMD] deepseek-v4.1: speed up encoder SWA replay on HIP (draft SWA ring, folded replay, in-place decode window)",
+            "url": "https://github.com/sgl-project/sglang/pull/45465"
+          },
+          {
+            "title": "[Fix] hicache: Fall back to host memory when the cgroup is above the namespace root",
+            "url": "https://github.com/sgl-project/sglang/pull/54386"
+          },
+          {
+            "title": "[Refactor] comm: Unify the fused all-reduce kernels into push / pull templates",
+            "url": "https://github.com/sgl-project/sglang/pull/52087"
+          },
+          {
+            "title": "[Perf] [AMD] DSV4.1: Fuse wo_b's GEMM with its all-reduce via mori cco on gfx950",
+            "url": "https://github.com/sgl-project/sglang/pull/43480"
+          },
+          {
+            "title": "[Fix] speculative: Keep superseded chain verify buffers alive for captured graphs",
+            "url": "https://github.com/sgl-project/sglang/pull/52927"
+          },
+          {
+            "title": "[Fix] deepseek_v4: Capture decoder-tail graphs at startup, never on a step a DP rank skips",
+            "url": "https://github.com/sgl-project/sglang/pull/48850"
+          },
+          {
+            "title": "[Perf] scheduler: Cut per-step host work in the batch-1 speculative decode loop",
+            "url": "https://github.com/sgl-project/sglang/pull/50032"
+          },
+          {
+            "title": "[Perf] [AMD] spec: Sort-free top-p and many-row softmax for HIP verify",
+            "url": "https://github.com/sgl-project/sglang/pull/46808"
+          },
+          {
+            "title": "[Perf] [NVIDIA] muse-spark: Add a Hopper (H200) serving path with W4A16 MoE, fused attention and prefill SP",
+            "url": "https://github.com/sgl-project/sglang/pull/52182"
+          }
+        ]
+      },
+      {
+        "query": "repo:NVIDIA/TensorRT-LLM is:pr is:merged merged:2026-11-27T00:00:00Z..2026-12-03T23:59:59Z V4.1",
+        "total": 16,
+        "items": [
+          {
+            "title": "[None][feat] BREAKING: Support V4.1 CTX DSpark with unified draft KV",
+            "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/22866"
+          },
+          {
+            "title": "[TRTLLM-16622][perf] DeepSeek-V4.1: mHC all-reduce boundaries",
+            "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/22367"
+          },
+          {
+            "title": "[TRTLLM-16622][perf] DeepSeek-V4.1: CSA2 small-M decode with keys-as-M direct decode, rotated-back output and projection prefetch",
+            "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/22368"
+          },
+          {
+            "title": "[None][fix] serve: enforce parallel_tool_calls=false by stopping after the first DSML tool call",
+            "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/21059"
+          },
+          {
+            "title": "[None][test] Consolidate QA multi-node perf lists into llm_perf_multinode.txt and add single-node cases",
+            "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23204"
+          },
+          {
+            "title": "[None][doc] Update MoE perf guide and dashboard with VR Rubin",
+            "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/21420"
+          },
+          {
+            "title": "[None][feat] MegaMoE: re-sync the vendored kernels and run the SM107 gen-phase defaults on the decode scheduler",
+            "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/22663"
+          },
+          {
+            "title": "[None][test] Remove test_csa2_tensor_parallel from test_unittests.py and guard against per-test wrappers",
+            "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23046"
+          },
+          {
+            "title": "[TRTLLM-13419][perf] Batch multimodal encoder inputs across requests",
+            "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/21052"
+          },
+          {
+            "title": "[None][test] Keep one pre-merge copy of duplicated tests; move the rest to post-merge",
+            "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23062"
+          },
+          {
+            "title": "[None][fix] DeepSeek-V4: per-block MoE quantization for the MXFP4 MTP layer of the NVFP4 export",
+            "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/22096"
+          },
+          {
+            "title": "[None][feat] Support DSpark confidence scheduling for Kimi K3",
+            "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/22400"
+          },
+          {
+            "title": "[None][feat] Run disaggregated perf-sanity configs on one node with hardware.single_node",
+            "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23139"
+          },
+          {
+            "title": "[None][fix] Support canonical <|media_pad|> image placeholder on tokenized Kimi K3 / K3.1 prompts",
+            "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23084"
+          },
+          {
+            "title": "[TRTLLM-17679][feat] KernelBuilder build mode and autotuner tune mode on per-rank worker processes; JIT builds shared within a node by default",
+            "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/22374"
+          },
+          {
+            "title": "[None][perf] Blackwell DSA/CSA2 Indexer: fix ThrowawayTopK races, add dynamic grid/zero-copy and FP4MQA L2 evict/PDL",
+            "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23149"
+          }
+        ]
+      },
+      {
+        "query": "repo:flashinfer-ai/flashinfer is:pr is:merged merged:2026-11-27T00:00:00Z..2026-12-03T23:59:59Z Rubin",
+        "total": 37,
+        "items": [
+          {
+            "title": "feat(moe): firefly NVFP4 MoE backend support SM107 (Rubin)",
+            "url": "https://github.com/flashinfer-ai/flashinfer/pull/10276"
+          },
+          {
+            "title": "chore(moe): remove the unused PDL helpers of the Rubin CuTe-DSL MoE",
+            "url": "https://github.com/flashinfer-ai/flashinfer/pull/10078"
+          },
+          {
+            "title": "feat(prims_ts): optimize Rubin NVFP4 GEMM and MoE",
+            "url": "https://github.com/flashinfer-ai/flashinfer/pull/9777"
+          },
+          {
+            "title": "feat(batch_invariant): MXFP8-activation MoE backends for the unified MoELayer (MXFP8 x MXFP8 and MXFP4 x MXFP8; SM100 / SM103 / SM107)",
+            "url": "https://github.com/flashinfer-ai/flashinfer/pull/10175"
+          },
+          {
+            "title": "fix(moe): support SwiGLU alpha and beta on SM107",
+            "url": "https://github.com/flashinfer-ai/flashinfer/pull/9713"
+          },
+          {
+            "title": "feat(msa): fused variable-length block-score top-k indexer for SM107 (Rubin)",
+            "url": "https://github.com/flashinfer-ai/flashinfer/pull/9590"
+          },
+          {
+            "title": "fix(moe): give the CuTe-DSL MoE PDL helpers a memory clobber",
+            "url": "https://github.com/flashinfer-ai/flashinfer/pull/10049"
+          },
+          {
+            "title": "feat(batch_invariant): the batch-invariant fp8-block MoE backend of the unified MoELayer extends to DeepSeek fp8 (BatchInvariantFp8BlockConfig)",
+            "url": "https://github.com/flashinfer-ai/flashinfer/pull/10256"
+          },
+          {
+            "title": "perf(moe_ep): fuse EPLB mapping into MegaMoE staging",
+            "url": "https://github.com/flashinfer-ai/flashinfer/pull/10024"
+          },
+          {
+            "title": "perf(batch_invariant): `softmax` / `log_softmax` / `log_probs` at trainer shapes -- Perf tuning ",
+            "url": "https://github.com/flashinfer-ai/flashinfer/pull/10261"
+          },
+          {
+            "title": "[batch_invariant] zero pre-window value rows in sliding-window attention (fixes #10195)",
+            "url": "https://github.com/flashinfer-ai/flashinfer/pull/10228"
+          },
+          {
+            "title": "feat(batch_invariant): multi-token verify (MTP) for the KDA class",
+            "url": "https://github.com/flashinfer-ai/flashinfer/pull/9782"
+          },
+          {
+            "title": "feat(moe_ep): add Blackwell variant selection and v2 tuning",
+            "url": "https://github.com/flashinfer-ai/flashinfer/pull/10009"
+          },
+          {
+            "title": "fix(batch_invariant): review follow-ups for CUDA graph support of the attention wrappers",
+            "url": "https://github.com/flashinfer-ai/flashinfer/pull/10178"
+          },
+          {
+            "title": "feat(moe_ep): support clamped squared ReLU in SM107 MegaMoE",
+            "url": "https://github.com/flashinfer-ai/flashinfer/pull/9729"
+          },
+          {
+            "title": "feat(qsa): SM107 fused token top-k block indexer (`qsa_topk_indexer`)",
+            "url": "https://github.com/flashinfer-ai/flashinfer/pull/9589"
+          },
+          {
+            "title": "feat(batch_invariant): the NVFP4 4over6 recipe as batch-invariant classes (per-tensor and per-token, MAE / MSE)",
+            "url": "https://github.com/flashinfer-ai/flashinfer/pull/9913"
+          },
+          {
+            "title": "chore(moe_ep): vendor CuTe DSL inference snapshot",
+            "url": "https://github.com/flashinfer-ai/flashinfer/pull/10014"
+          },
+          {
+            "title": "perf(cute_dsl_moe): store-warp, swizzle and L2-hint FC2 epilogues on sm103",
+            "url": "https://github.com/flashinfer-ai/flashinfer/pull/9766"
+          },
+          {
+            "title": "fix(prims-ts): support the CUTLASS DSL 4.9 tree-walking Task API in attention kernels",
+            "url": "https://github.com/flashinfer-ai/flashinfer/pull/9647"
+          },
+          {
+            "title": "fix(moe): sum top-k in slot order in the small-batch finalize for topK <= 8",
+            "url": "https://github.com/flashinfer-ai/flashinfer/pull/10182"
+          },
+          {
+            "title": "feat(qsa): SM107 FP8 \"specialized\" backend for `qsa_sparse_paged_attention`",
+            "url": "https://github.com/flashinfer-ai/flashinfer/pull/9591"
+          },
+          {
+            "title": "feat(batch_invariant): CUDA graph support and serving-engine call shapes for the batch-invariant attention wrappers",
+            "url": "https://github.com/flashinfer-ai/flashinfer/pull/9747"
+          },
+          {
+            "title": "perf(moe): zero the pre-FC2 MoE output inside GEMM1 (two fewer launches)",
+            "url": "https://github.com/flashinfer-ai/flashinfer/pull/9850"
+          },
+          {
+            "title": "feat(mla): batch-invariant sparse MLA on SM100 / SM103 / SM107 (batch_invariant=True)",
+            "url": "https://github.com/flashinfer-ai/flashinfer/pull/9666"
+          },
+          {
+            "title": "feat(batch_invariant): custom masks, eager and under CUDA graphs, and causal + bidirectional ranges for the batch-invariant attention (one mask-mode switch)",
+            "url": "https://github.com/flashinfer-ai/flashinfer/pull/9750"
+          },
+          {
+            "title": "fix(moe_ep): launch the NVFP4 reference-op helper kernels on the current stream",
+            "url": "https://github.com/flashinfer-ai/flashinfer/pull/10194"
+          },
+          {
+            "title": "feat(batch_invariant): fp8 and NVFP4 KV caches for the batch-invariant attention class",
+            "url": "https://github.com/flashinfer-ai/flashinfer/pull/9290"
+          },
+          {
+            "title": "feat(cake_fp4_mla_decode): add experimental SM100a and SM103a MLA decode over the TRT-LLM fp4_mla cache",
+            "url": "https://github.com/flashinfer-ai/flashinfer/pull/9864"
+          },
+          {
+            "title": "perf(gemm): specialized SM90 decode-M backend for `fp8_blockscale_gemm_sm90`",
+            "url": "https://github.com/flashinfer-ai/flashinfer/pull/9583"
+          },
+          {
+            "title": "refactor(prims-ts): one folder per attention feature, shared host and device code",
+            "url": "https://github.com/flashinfer-ai/flashinfer/pull/9982"
+          },
+          {
+            "title": "fix(aot): prebuild the tinygemm, cutlass, cublaslt kernels into flashinfer-jit-cache",
+            "url": "https://github.com/flashinfer-ai/flashinfer/pull/9258"
+          },
+          {
+            "title": "feat: DSA sparse-MLA decode with top-k indices on SM90, behind the \"specialized\" backend (fp8_ds_mla Page64 cache)",
+            "url": "https://github.com/flashinfer-ai/flashinfer/pull/9575"
+          },
+          {
+            "title": "feat(moe): experimental firefly backend, NVFP4 routed MoE for SM100/SM103 in CuTeDSL",
+            "url": "https://github.com/flashinfer-ai/flashinfer/pull/9995"
+          },
+          {
+            "title": "feat: SM90 banded fast-path (T<=16 and 256<=T<=4096) for fp8-block-scale cutlass_fused_moe, behind a \"specialized\" backend",
+            "url": "https://github.com/flashinfer-ai/flashinfer/pull/9579"
+          },
+          {
+            "title": "perf: SM103 CUDA fast path for fp8-QKV GQA context over token-interleaved paged KV",
+            "url": "https://github.com/flashinfer-ai/flashinfer/pull/9584"
+          },
+          {
+            "title": "Add a specialized NVFP4 W4A16 fused-MoE backend for SM120 (allowlisted token counts)",
+            "url": "https://github.com/flashinfer-ai/flashinfer/pull/9572"
+          }
+        ]
+      },
+      {
+        "query": "repo:radixark/miles is:pr is:merged merged:2026-11-27T00:00:00Z..2026-12-03T23:59:59Z DeepSeek",
+        "total": 5,
+        "items": [
+          {
+            "title": "fix(dsv4.1): keep THD-packed samples apart in the attention and Engram",
+            "url": "https://github.com/radixark/miles/pull/4488"
+          },
+          {
+            "title": "Bump sglang to v1.0.0",
+            "url": "https://github.com/radixark/miles/pull/5130"
+          },
+          {
+            "title": "[TPU] True on-policy training for Qwen3 MoE and Qwen3.5-family MoE on torchtitan",
+            "url": "https://github.com/radixark/miles/pull/4984"
+          },
+          {
+            "title": "fix(lora): native LoRA draws each A matrix whole, whatever TP and EP split it",
+            "url": "https://github.com/radixark/miles/pull/4960"
+          },
+          {
+            "title": "[Perf] Cache per-pass weight amax and batch amax reductions in NVFP4 fake QAT",
+            "url": "https://github.com/radixark/miles/pull/5085"
+          }
+        ]
+      },
+      {
+        "query": "repo:sgl-project/slime is:pr is:merged merged:2026-11-27T00:00:00Z..2026-12-03T23:59:59Z DeepSeek",
+        "error": "HTTP Error 422: Unprocessable Entity"
+      }
+    ],
+    "verified_merges": [
+      {
+        "repo": "NVIDIA/TransformerEngine",
+        "pr": 3810,
+        "merged_at": "2026-12-02T07:16:22Z",
+        "sha": "3326e96e83035d66662b6e613cefa70e7087819f"
+      },
+      {
+        "repo": "NVIDIA/Megatron-LM",
+        "pr": 8581,
+        "merged_at": "2026-12-03T22:33:40Z",
+        "sha": "5ca78bb014b0258d917feba2b41f88c3330511af"
+      },
+      {
+        "repo": "vllm-project/vllm",
+        "pr": 70258,
+        "merged_at": "2026-11-29T02:02:31Z",
+        "sha": "728ed0bb3b4bd1d9325d05284e4b21db4231f58c"
+      },
+      {
+        "repo": "vllm-project/vllm",
+        "pr": 65555,
+        "merged_at": "2026-11-25T10:26:13Z",
+        "sha": "e83c9daa25a7fb630251c2e966c9246a6ff88faf"
+      },
+      {
+        "repo": "NVIDIA/TensorRT-LLM",
+        "pr": 22866,
+        "merged_at": "2026-12-02T14:53:40Z",
+        "sha": "39a2b2959adff2dabb6c1c67c62e4d6c0db5c7b2"
+      },
+      {
+        "repo": "NVIDIA/TensorRT-LLM",
+        "pr": 21708,
+        "merged_at": "2026-12-02T02:33:38Z",
+        "sha": "9369d52362cfc174b9e227539207ede68d73c4f6"
+      },
+      {
+        "repo": "NVIDIA/TensorRT-LLM",
+        "pr": 22694,
+        "merged_at": "2026-11-26T08:53:42Z",
+        "sha": "837548d6ce55dbe3a3c526785cb231345cdcee07"
+      },
+      {
+        "repo": "sgl-project/sglang",
+        "pr": 53032,
+        "merged_at": "2026-11-26T13:13:34Z",
+        "sha": "7c340037b242bf18aeace60d473d1f0c7a3f2c2e"
+      },
+      {
+        "repo": "sgl-project/sglang",
+        "pr": 50205,
+        "merged_at": "2026-11-26T01:34:15Z",
+        "sha": "a662e1efbb0f14549254b2ca492353c24d10392c"
+      },
+      {
+        "repo": "flashinfer-ai/flashinfer",
+        "pr": 9588,
+        "merged_at": "2026-11-23T20:48:27Z",
+        "sha": "e2d163fb3d46dfe251feba5b6652a08871f4a0b8"
+      },
+      {
+        "repo": "radixark/miles",
+        "pr": 4488,
+        "merged_at": "2026-12-01T08:07:44Z",
+        "sha": "794491185a9e2e02489555e39a1e2c80c60d4115"
+      },
+      {
+        "repo": "radixark/miles",
+        "pr": 5085,
+        "merged_at": "2026-12-02T22:40:41Z",
+        "sha": "14508bbc1d689a16e9565073cfcbfdd0a927619a"
+      },
+      {
+        "repo": "sgl-project/sglang",
+        "pr": 53204,
+        "merged_at": "2026-12-02T01:24:07Z",
+        "sha": "657f1e062f8b8f27a18ced85c70987430508919f"
+      },
+      {
+        "repo": "sgl-project/sglang",
+        "pr": 52769,
+        "merged_at": "2026-12-02T08:42:53Z",
+        "sha": "1473692910e5b013361afcc13342f16652284fc7"
+      },
+      {
+        "repo": "vllm-project/vllm",
+        "pr": 70867,
+        "merged_at": "2026-11-30T22:23:21Z",
+        "sha": "c63ee4376ab5e588a1d2272053f85b50435e0c69"
+      }
+    ],
+    "notes": [
+      "按 PR merged_at 而不是 commit author/committer 时间判定合入",
+      "Megatron #8581 合入 2026-12-03T22:33:40Z，入窗",
+      "七项前期线索均核验且未在历史 canonical source 中重复；补录标注原日期",
+      "论文 ZenMargin UTC 2026-11-28T23:02:29Z 换算到 11月29日",
+      "未将 ModelOpt rc 版本号单独作为技术推荐"
+    ]
+  }
 }
