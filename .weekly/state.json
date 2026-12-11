@@ -2523,26 +2523,492 @@
       "open_questions": [
         "跟踪正式版本、扩展硬件验证及端到端收益；无新证据不重报"
       ]
+    },
+    {
+      "topic_id": "20261211-facet",
+      "category": "train",
+      "framework_or_vendor": "论文与方法推荐",
+      "title": "FacetMoE：细粒度 expert 训练重新安排通信与 MXFP8 中间数据",
+      "status": "论文实验",
+      "event_date": "2026-12-08",
+      "canonical_sources": [
+        "https://arxiv.org/html/2612.12992v1"
+      ],
+      "canonical_source_keys": [
+        "https://arxiv.org/html/2612.12992v1"
+      ],
+      "merge_commit": null,
+      "merged_at": null,
+      "last_verified_at": "2026-12-11T00:13:25.315Z",
+      "last_reported_at": "train/20261211.md#facet",
+      "core_conclusion": "细粒度 MoE 的 Top-k 增大后，即使按目标 GPU 去重，稀疏 dispatch 的传输量也可能接近 AllGather。FacetMoE 因而将 activation AllGather 与 router 并行，用规则通信利用硬件 multicast／归约；router 把 FP32 操作数拆成 BF16 分量，并以分段累加控制误差。expert 路径共享 MXFP8 表示，将 activation replay 与 backward 融合，省去大块 BF16 中间结果写回。\n\n作者在 FG-OLMoE 的 8 卡训练和 Nemotron 3 Super 的 64 卡继续预训练中，各运行 1.05B tokens，相对 MXFP8 HybridEP 报告约 1.38× 提速、相近 validation loss。公开描述限定原生 block-scaled FP8 GPU 与相应互联，不能外推到任意平台。对 V4.1 的价值是通信与 replay 组织思路，尚非 V4.1 训练验证。",
+      "open_questions": [
+        "继续跟踪正式发布、目标模型端到端精度与性能；无新增证据不重报"
+      ]
+    },
+    {
+      "topic_id": "20261211-lora",
+      "category": "train",
+      "framework_or_vendor": "Miles",
+      "title": "重点推荐：V4.1 routed-expert LoRA 接通训练与 rollout",
+      "status": "已合入主分支",
+      "event_date": "2026-12-04",
+      "canonical_sources": [
+        "https://github.com/radixark/miles/pull/4825",
+        "https://github.com/sgl-project/sglang/pull/51400"
+      ],
+      "canonical_source_keys": [
+        "https://github.com/radixark/miles/pull/4825",
+        "https://github.com/sgl-project/sglang/pull/51400"
+      ],
+      "merge_commit": "7a8497889cdfdca3c898f1fc869c91582fb6cad1",
+      "merged_at": "2026-12-04T06:45:07Z",
+      "last_verified_at": "2026-12-11T00:13:25.315Z",
+      "last_reported_at": "train/20261211.md#lora",
+      "core_conclusion": "Miles 原有 native LoRA 可训练 V4.1 attention 和 shared expert，但 routed experts 保持冻结。新路径为 gate/up 共享 LoRA A、每个 expert 保留 B，down 则反向组织，并让 raw checkpoint 导出名与 SGLang adapter 加载名一致。它还拒绝无法完整表达的逐 expert／逐层排除，避免用户以为某些模块被排除而实际继续训练。\n\n该能力需要显式选择 shared-outer experts，并依赖 SGLang 的对应 serving 实现。作者在 8×H200、V4.1 四层切片上验证 adapter 同步；启用 rollout adapter 时 logprob 差异保持稳定，只训练不加载时逐步扩大。奖励使用合成信号，未运行完整模型，因此这是训推链路闭合的证据，不是完整 RL 效果结论。",
+      "open_questions": [
+        "继续跟踪正式发布、目标模型端到端精度与性能；无新增证据不重报"
+      ]
+    },
+    {
+      "topic_id": "20261211-master",
+      "category": "train",
+      "framework_or_vendor": "Transformer Engine",
+      "title": "NVFP4 master-weight cast：合并张量转换与 amax 归约",
+      "status": "已合入主分支",
+      "event_date": "2026-12-06",
+      "canonical_sources": [
+        "https://github.com/NVIDIA/TransformerEngine/pull/3869"
+      ],
+      "canonical_source_keys": [
+        "https://github.com/NVIDIA/TransformerEngine/pull/3869"
+      ],
+      "merge_commit": "56825ce02cf530621b8bb86337d3e8fc22df7ef7",
+      "merged_at": "2026-12-05T18:10:30Z",
+      "last_verified_at": "2026-12-11T00:13:25.315Z",
+      "last_reported_at": "train/20261211.md#master",
+      "core_conclusion": "新 opt-in 路径直接读取分布式 optimizer 的 FP32 master shard，在寄存器内舍入到模型 BF16，再生成二维 NVFP4 权重。tile amax 的全局归约同时提供 tensor amax，省去逐 tensor 扫描和第二次 all-reduce；多个 tensor 共享 launch，减少转换链的启动开销与中间存储。\n\n作者在单张 VR200、32 组指定权重矩阵上将每次转换的 kernel 时间从 13.76 ms 降至 0.59 ms，并核对 FP4 payload、scale 和 amax 逐位一致。这是权重更新后的转换测量，不是训练步提速。默认关闭；FSDP shard、混合 dtype 等不支持布局回退原路径。",
+      "open_questions": [
+        "继续跟踪正式发布、目标模型端到端精度与性能；无新增证据不重报"
+      ]
+    },
+    {
+      "topic_id": "20261211-quant",
+      "category": "train",
+      "framework_or_vendor": "Transformer Engine",
+      "title": "CuTe DSL NVFP4 量化改用寄存器驻留路径",
+      "status": "已合入主分支",
+      "event_date": "2026-12-11",
+      "canonical_sources": [
+        "https://github.com/NVIDIA/TransformerEngine/pull/3809"
+      ],
+      "canonical_source_keys": [
+        "https://github.com/NVIDIA/TransformerEngine/pull/3809"
+      ],
+      "merge_commit": "76f336eb03937ae5cdcf047ec596ef17cead3601",
+      "merged_at": "2026-12-10T18:25:24Z",
+      "last_verified_at": "2026-12-11T00:13:25.315Z",
+      "last_reported_at": "train/20261211.md#quant",
+      "core_conclusion": "本次增加 rowwise 和 rowwise＋columnwise 的寄存器驻留量化 kernel，满足 BF16 输入、布局和 grid 条件时一次 launch 完成，否则转入通用 TMA 路径或 CUDA fallback。核心收益来自减少共享内存周转，并按 grid 覆盖决定每个 CTA 处理多少 tile；它没有改变 NVFP4 的数值格式。\n\n作者在 GB200 的指定矩阵上测得双向 round-to-nearest 量化最高 1.61× kernel 提速，并报告 Rubin 测试通过。RN 与 CUDA 路径逐位一致，但 stochastic rounding 按输出 block 产生 Philox 随机数，同 seed 不再保证与 CUDA 相同，仍标为实验性。SM12x RN 未做硬件验证；不能由量化 kernel 测量推出训练收敛或整步收益。",
+      "open_questions": [
+        "继续跟踪正式发布、目标模型端到端精度与性能；无新增证据不重报"
+      ]
+    },
+    {
+      "topic_id": "20261211-bitonic",
+      "category": "inference",
+      "framework_or_vendor": "论文与方法推荐",
+      "title": "BiTonic：Hopper 用 FP8 计算消费 NVFP4 KV cache",
+      "status": "论文实验",
+      "event_date": "2026-12-08",
+      "canonical_sources": [
+        "https://arxiv.org/html/2612.13790v1"
+      ],
+      "canonical_source_keys": [
+        "https://arxiv.org/html/2612.13790v1"
+      ],
+      "merge_commit": null,
+      "merged_at": null,
+      "last_verified_at": "2026-12-11T00:13:25.315Z",
+      "last_reported_at": "inference/20261211.md#bitonic",
+      "core_conclusion": "BiTonic 针对 Hopper 上 NVFP4 cache 解码成本抵消带宽收益的问题，将数值准备、在线 paged packing 与 attention kernel 一起设计。它先做离线 channel smoothing，再在 cache 更新时直接写入消费指令所需 layout；K 重建进入寄存器，V 准备与 score 计算并行，减少完整反量化张量的写回和等待。\n\n论文在 H100、2K—128K context 上报告相对 BF16 attention 的几何平均 kernel 加速 2.60×，vLLM 中 Qwen3／Llama 测试的峰值 output throughput 为 BF16 KV 的 1.83—2.07×。这是四比特存储、FP8 Tensor Core 计算，不是 Hopper 原生 FP4。固定 scale 的范围限制可能让小值 group 被清零，精度结论仅覆盖文中任务，尚无 V4.1 适配。",
+      "open_questions": [
+        "继续跟踪正式发布、目标模型端到端精度与性能；无新增证据不重报"
+      ]
+    },
+    {
+      "topic_id": "20261211-msa2",
+      "category": "inference",
+      "framework_or_vendor": "论文与方法推荐",
+      "title": "MSA2：提前两层完成 indexer，为 KV offload 留出时间",
+      "status": "论文实验",
+      "event_date": "2026-12-04",
+      "canonical_sources": [
+        "https://arxiv.org/html/2612.07395v1"
+      ],
+      "canonical_source_keys": [
+        "https://arxiv.org/html/2612.07395v1"
+      ],
+      "merge_commit": null,
+      "merged_at": null,
+      "last_verified_at": "2026-12-11T00:13:25.315Z",
+      "last_reported_at": "inference/20261211.md#msa2",
+      "core_conclusion": "MiniMax Sparse Attention 2 将主分支改为 shared-KV MQA，让多个 query head 复用同一份 cache；value 不使用 rotary 部分，避免低精度逆旋转放大误差。indexer 去除逐 head 指数归一化，并提前两层使用 hidden states 选出 block，使后续 KV 加载能与中间计算重叠。这里的 sparse attention 是模型级 token/block 选择，与硬件 2:4 稀疏不同。\n\n方法已用于 MiniMax-M4；论文报告相对 MSA 的 FP8 sparse-attention prefill／decode 算力利用提升，但不能当成整模型等比例加速。lookahead 并非直接替换即可：无训练迁移会损害检索能力，需要后续训练恢复。它对 V4.1 indexer、Top-k 与 KV 搬运的启发是提前调度，尚无直接迁移验证。",
+      "open_questions": [
+        "继续跟踪正式发布、目标模型端到端精度与性能；无新增证据不重报"
+      ]
+    },
+    {
+      "topic_id": "20261211-dispatch",
+      "category": "inference",
+      "framework_or_vendor": "vLLM",
+      "title": "重点推荐：V4.1 在 MoRI dispatch 前量化 MXFP8 activation",
+      "status": "已合入主分支",
+      "event_date": "2026-12-04",
+      "canonical_sources": [
+        "https://github.com/vllm-project/vllm/pull/61962"
+      ],
+      "canonical_source_keys": [
+        "https://github.com/vllm-project/vllm/pull/61962"
+      ],
+      "merge_commit": "9ed0408395c9e5aa9bdfd6e92cabe952850c60ed",
+      "merged_at": "2026-12-04T08:05:11Z",
+      "last_verified_at": "2026-12-11T00:13:25.315Z",
+      "last_reported_at": "inference/20261211.md#dispatch",
+      "core_conclusion": "原路径传输 BF16 activation，到每个目标 rank 再分别量化；同一 token 路由到多个 rank 时会重复计算。新实现把 group-32 MXFP8 量化前移到源 rank，连同 E8M0 scale 一次传输，payload 从每元素 2 bytes 降至约 1＋1/32 bytes，AITER 接收后直接整理 scale 并计算。\n\n作者在 8×MI355X、V4.1-Flash、8K 输入／1K 输出、并发 64、关闭 speculative decoding 的 DEP8 测试中报告 output throughput 提升 18.6%，GSM8K 汇总分数相同。该路径限定 MoRI EPv1 和真正消费 MXFP8 的 expert backend；单机默认 MoRI EPv2 仍传 BF16，不能据此宣称所有 MoRI 部署默认获益。",
+      "open_questions": [
+        "继续跟踪正式发布、目标模型端到端精度与性能；无新增证据不重报"
+      ]
+    },
+    {
+      "topic_id": "20261211-dspark",
+      "category": "inference",
+      "framework_or_vendor": "vLLM",
+      "title": "V4.1 ROCm DSpark：三层 WKV 合并，并去掉 dummy query",
+      "status": "已合入主分支",
+      "event_date": "2026-12-04",
+      "canonical_sources": [
+        "https://github.com/vllm-project/vllm/pull/71581"
+      ],
+      "canonical_source_keys": [
+        "https://github.com/vllm-project/vllm/pull/71581"
+      ],
+      "merge_commit": "da235c991364a9e5f1a68199125e8e7748670523",
+      "merged_at": "2026-12-04T15:56:22Z",
+      "last_verified_at": "2026-12-11T00:13:25.315Z",
+      "last_reported_at": "inference/20261211.md#dspark",
+      "core_conclusion": "DSpark 准备 context KV 时，旧 ROCm 路径逐层计算含 query 的投影再丢弃 query，还为 Q＋KV fused insert 构造零 query。新实现把三层 WKV 堆为一次 GEMM，并用 KV-only insert，减少无用列、填零、launch 和临时张量。实现增加 cache-byte 一致性及 graph replay 测试，served gfx950 路径使用 AITER GEMM。\n\n作者在 MI355X、V4.1-Flash DEP8 的 profile 中将 context-KV 子段从 176.1 μs／26 kernels 降至 104.3 μs／16 kernels，但该 PR 单独的 serving throughput 收益仍落在运行波动内。组合四项 DSpark 优化的较大收益不归于本 PR；V4 的对应投影及另一 GEMM tier 也未一并纳入。",
+      "open_questions": [
+        "继续跟踪正式发布、目标模型端到端精度与性能；无新增证据不重报"
+      ]
+    },
+    {
+      "topic_id": "20261211-opus",
+      "category": "inference",
+      "framework_or_vendor": "SGLang",
+      "title": "V4.1 MI355X：token-interleaved KV 接通 OPUS sparse attention",
+      "status": "已合入主分支",
+      "event_date": "2026-12-08",
+      "canonical_sources": [
+        "https://github.com/sgl-project/sglang/pull/51268"
+      ],
+      "canonical_source_keys": [
+        "https://github.com/sgl-project/sglang/pull/51268"
+      ],
+      "merge_commit": "eca8f5490d608462680a7f7deb28f631541f29f8",
+      "merged_at": "2026-12-08T06:28:05Z",
+      "last_verified_at": "2026-12-11T00:13:25.315Z",
+      "last_reported_at": "inference/20261211.md#opus",
+      "core_conclusion": "SGLang 为显式选择 v41_new＋FP8 compressed layout 的部署接通 AITER OPUS attention：MXFP8 query、compressed prefix 与 SWA extend cache 经 CSR row list 交给同一执行路径。另有默认关闭的 query RoPE＋量化融合，避免重复读 query；较大 prefix 的 CSR 构建也从多次扫描缩为 block scan。\n\n作者在双 MI355X、V4.1-Flash DEP2 上将 decode sparse-attention 子段由 4.10 ms 降至 2.42 ms，并在并发 256 的 agentic serving 测得约 4.0%—6.2% 吞吐提升。默认 KV layout 未改变；旧 rocm720 镜像缺少所需 AITER API，不能仅设置 layout 就视为可用。",
+      "open_questions": [
+        "继续跟踪正式发布、目标模型端到端精度与性能；无新增证据不重报"
+      ]
+    },
+    {
+      "topic_id": "20261211-prefill",
+      "category": "inference",
+      "framework_or_vendor": "SGLang",
+      "title": "V4.1 ROCm prefill：长 context graph 与 decoder tail 按实际行数回放",
+      "status": "已合入主分支",
+      "event_date": "2026-12-08",
+      "canonical_sources": [
+        "https://github.com/sgl-project/sglang/pull/49563"
+      ],
+      "canonical_source_keys": [
+        "https://github.com/sgl-project/sglang/pull/49563"
+      ],
+      "merge_commit": "f83de775b3c072690d3c3b45237f78e447678b28",
+      "merged_at": "2026-12-08T07:40:39Z",
+      "last_verified_at": "2026-12-11T00:13:25.315Z",
+      "last_reported_at": "inference/20261211.md#prefill",
+      "core_conclusion": "旧 HIP prefill 在 bounded replay 下容易回到 eager，graph 又受固定 context 宽度限制；后部 layer 还按固定 tail block 执行。新实现把 gather、position、scatter 和 SWA store target 放入持久 buffer，按实时 context 更新 metadata，并为真实 tail 行数建立 bucket graph。它优化的是 host launch 与无效行计算，没有新增 cache 量化格式。\n\n作者在 TP2 MI355X、128K 已缓存 context 加 512 新 tokens 时，使用文中较小 tail 阈值将 TTFT 从 104 ms 降至 52 ms；并发 32 的 agentic throughput 则仅小幅变化。tail graph 不支持 attention DP，用户设置的 context 上限仍生效，因此不能把这个 TTFT 结果推广到全部 prefill 配置。",
+      "open_questions": [
+        "继续跟踪正式发布、目标模型端到端精度与性能；无新增证据不重报"
+      ]
+    },
+    {
+      "topic_id": "20261211-ascend-host",
+      "category": "inference",
+      "framework_or_vendor": "SGLang",
+      "title": "V4.1 Ascend A2/A3：INT8 Engram 表可卸载到主机",
+      "status": "已合入主分支",
+      "event_date": "2026-12-10",
+      "canonical_sources": [
+        "https://github.com/sgl-project/sglang/pull/55257"
+      ],
+      "canonical_source_keys": [
+        "https://github.com/sgl-project/sglang/pull/55257"
+      ],
+      "merge_commit": "b3975ef8a9209e215e6108dafc26ef720b85d297",
+      "merged_at": "2026-12-10T01:26:37Z",
+      "last_verified_at": "2026-12-11T00:13:25.315Z",
+      "last_reported_at": "inference/20261211.md#ascend-host",
+      "core_conclusion": "ModelSlim checkpoint 的 Engram 表使用 INT8 权重与分组 E8M0 scale。新路径将各 TP rank 的表保存在 page-locked 主机内存，按段向 CANN 注册映射，NPU 只读取所需行并反量化到 BF16；非本 rank 的行输出零，再由现有 collective 合并。它释放的是表占用的 NPU 内存，不是 INT8 GEMM 加速。\n\n需要显式选择 CPU placement。公开验证覆盖全部 INT8／scale-byte 组合、分段地址边界和初始化失败清理，主要依赖 CPU interpreter 与模拟 CANN driver。尚未给出真实 A2/A3 整模型精度、吞吐及 PCIe 搬运代价，不能将模拟测试写成端到端验证。",
+      "open_questions": [
+        "继续跟踪正式发布、目标模型端到端精度与性能；无新增证据不重报"
+      ]
+    },
+    {
+      "topic_id": "20261211-ascend-hbm",
+      "category": "inference",
+      "framework_or_vendor": "vLLM Ascend",
+      "title": "V4.1 Ascend 950：跨 DP HBM Engram 查表保留 packed MXFP8",
+      "status": "已合入主分支",
+      "event_date": "2026-12-10",
+      "canonical_sources": [
+        "https://github.com/vllm-project/vllm-ascend/pull/24606"
+      ],
+      "canonical_source_keys": [
+        "https://github.com/vllm-project/vllm-ascend/pull/24606"
+      ],
+      "merge_commit": "f45efca289073fc899405bfdc39d2c7673b33377",
+      "merged_at": "2026-12-10T01:39:20Z",
+      "last_verified_at": "2026-12-11T00:13:25.315Z",
+      "last_reported_at": "inference/20261211.md#ascend-hbm",
+      "core_conclusion": "这条路线把 Engram 按行分散到 DP ranks 的 HBM，经 DeepEP 获取远端行；适用的未旋转 MXFP8 layer 可直接消费 FP8 数据和 E8M0 scale，其他情况回退 BF16。实现还将 hash、fetch staging 与 gate 纳入 ACLGraph，并清理 masked head、idle rank 与 padding，避免回放时使用上一步数据。\n\n公开硬件验证在两台 Ascend 950、16 ranks 上检查跨节点查表和三次逐位一致回放，但使用的是合成表；独立 checkpoint 精度和 decode throughput 仍待验证。配置要求 TP／PCP／DCP 为 1、关闭 DP shared memory，并匹配 DeepEP-Ascend／TileKernels ABI。它与 SGLang 的主机 INT8 卸载是不同存储方案。",
+      "open_questions": [
+        "继续跟踪正式发布、目标模型端到端精度与性能；无新增证据不重报"
+      ]
+    },
+    {
+      "topic_id": "20261211-v2",
+      "category": "inference",
+      "framework_or_vendor": "TensorRT-LLM",
+      "title": "重点推荐：V4.1 NVFP4 ModelingV2 为 P/D 并行布局提供明确执行契约",
+      "status": "已合入主分支",
+      "event_date": "2026-12-07",
+      "canonical_sources": [
+        "https://github.com/NVIDIA/TensorRT-LLM/pull/22792"
+      ],
+      "canonical_source_keys": [
+        "https://github.com/NVIDIA/TensorRT-LLM/pull/22792"
+      ],
+      "merge_commit": "3404171f8f5778e1a64022b47e1849fe236bb70a",
+      "merged_at": "2026-12-07T07:53:24Z",
+      "last_verified_at": "2026-12-11T00:13:25.315Z",
+      "last_reported_at": "inference/20261211.md#v2",
+      "core_conclusion": "本次在 GB300 为 V4.1-Flash NVFP4 提供 context DEP2、generation TEP8 和 DEP8／32 三类 hand-written target，复用 CSA2、mHC、Engram、DSpark 和 MoE kernel，同时把支持条件写入路由与拒绝规则。匹配配置默认进入 V2；auto 遇到未覆盖特性会回退，require 则报告原因，避免静默忽略 LoRA、动态 EPLB 或 cache 设置。\n\n需要 FP8 KV 与 128-token block 等条件。作者对多布局做 GSM8K 与 NLL 比较，AgentX 全流程吞吐和旧模型基本持平，因此值得关注的是专用执行结构与可检查边界，而非新一轮大幅加速。部分测量来自较早 revision，不能当作最终全部改动的独立性能证明。",
+      "open_questions": [
+        "继续跟踪正式发布、目标模型端到端精度与性能；无新增证据不重报"
+      ]
+    },
+    {
+      "topic_id": "20261211-draft",
+      "category": "inference",
+      "framework_or_vendor": "TensorRT-LLM",
+      "title": "V4.1 Blackwell DSpark：token table、分片 head 与 MXFP4×MXFP8 draft MoE",
+      "status": "已合入主分支",
+      "event_date": "2026-12-10",
+      "canonical_sources": [
+        "https://github.com/NVIDIA/TensorRT-LLM/pull/22371"
+      ],
+      "canonical_source_keys": [
+        "https://github.com/NVIDIA/TensorRT-LLM/pull/22371"
+      ],
+      "merge_commit": "6f690de0e3bc3c7521fcca5ba798f42d5aafb20e",
+      "merged_at": "2026-12-10T07:16:44Z",
+      "last_verified_at": "2026-12-11T00:13:25.315Z",
+      "last_reported_at": "inference/20261211.md#draft",
+      "core_conclusion": "新实现将单请求 TP draft 第零阶段中只依赖 token 的输入预计算成表，以 gather 替代重复投影；DP draft 改用 MXFP8 projection，并把 vocabulary head 分给同节点 ranks。routing 同时生成 MoE 表，MXFP4×MXFP8 FC2 可复现原 cubin 的 MMA 顺序，减少小 batch 的中间 launch 与 combine。\n\n这些新增路径主要针对 SM100／SM103，SM107 保留原先已验证的 BF16 head、Markov geometry 和 FC2 路径。token table、split head 与 CuTe FC2 各有适用条件。作者给出的提速来自包含后续被移除融合的早期组合 revision，最终版本未单独测量；本期只推荐机制与实现，不引用其组合数字作为公开 PR 的收益。",
+      "open_questions": [
+        "继续跟踪正式发布、目标模型端到端精度与性能；无新增证据不重报"
+      ]
+    },
+    {
+      "topic_id": "20261211-modelopt",
+      "category": "inference",
+      "framework_or_vendor": "Model Optimizer",
+      "title": "0.49.0：KV AutoQuantize 与 IQ 校准进入更完整的部署流程",
+      "status": "正式发布",
+      "event_date": "2026-12-10",
+      "canonical_sources": [
+        "https://github.com/NVIDIA/Model-Optimizer/releases/tag/0.49.0"
+      ],
+      "canonical_source_keys": [
+        "https://github.com/NVIDIA/Model-Optimizer/releases/tag/0.49.0"
+      ],
+      "merge_commit": null,
+      "merged_at": null,
+      "last_verified_at": "2026-12-11T00:13:25.315Z",
+      "last_reported_at": "inference/20261211.md#modelopt",
+      "core_conclusion": "正式版本加入实验性 DP／FSDP2 KV-cache AutoQuantize，可先搜索权重再搜索 KV，并同步校准、评分、选择及各 rank 恢复状态。GGML IQ 路径新增 imatrix 加权编码和 local-Hessian scale 搜索，使少数 bit 的权重编码考虑真实输入统计，而非仅靠权重误差。\n\n部署边界同样值得关注：多 rank FSDP2 AWQ 因各 shard smoothing scale 不一致而被明确拒绝；native FP8 layer 校准现在先应用原 scale，受旧行为影响的 checkpoint 需要重新量化。fakequant export 可将权重折入 BF16 后评估不具备原生 kernel 的格式，这用于精度验证，不能据此推断该格式的原生速度或显存收益。",
+      "open_questions": [
+        "继续跟踪正式发布、目标模型端到端精度与性能；无新增证据不重报"
+      ]
+    },
+    {
+      "topic_id": "20261211-q8",
+      "category": "inference",
+      "framework_or_vendor": "llama.cpp",
+      "title": "CUDA sparse decode：先选行，再反量化 q8_0 KV",
+      "status": "已合入主分支",
+      "event_date": "2026-12-08",
+      "canonical_sources": [
+        "https://github.com/ggml-org/llama.cpp/pull/33682"
+      ],
+      "canonical_source_keys": [
+        "https://github.com/ggml-org/llama.cpp/pull/33682"
+      ],
+      "merge_commit": "9b2d8001a3c9a1451e5de7cc480833801b8f4b82",
+      "merged_at": "2026-12-07T17:48:38Z",
+      "last_verified_at": "2026-12-11T00:13:25.315Z",
+      "last_reported_at": "inference/20261211.md#q8",
+      "core_conclusion": "Qwen4 QSA 的 f16 cache 已能走 sparse attention，但 q8_0 cache 原先落入读取全部 cache 的 dense vector 路径。最终合入版本在 CUDA backend 先计算选中行，只转换这些 q8_0 行到 f16，再交给 sparse MMA kernel；模型计算图保持不变，避免 prompt／decode 图切换造成重新分配。\n\n作者在 RTX 5090 Laptop、Qwen4-35B-A3B IQ4_XS、128K context 上将 decode 从约 68 提至 122 tokens/s，并通过 CUDA backend 测试。改善主要是消除量化 cache 的额外惩罚，使速度接近 f16，同时约减半 KV 存储。q4_0 等没有 row converter 的格式和其他 backend 不因此获得同样优化。",
+      "open_questions": [
+        "继续跟踪正式发布、目标模型端到端精度与性能；无新增证据不重报"
+      ]
+    },
+    {
+      "topic_id": "20261211-locality",
+      "category": "gpu",
+      "framework_or_vendor": "NVIDIA Rubin",
+      "title": "重点推荐：Rubin die locality 与 checked copy 有了新的实测解读",
+      "status": "技术文章／新增测量",
+      "event_date": "2026-12-08",
+      "canonical_sources": [
+        "https://modal.com/blog/reprogramming-rubin"
+      ],
+      "canonical_source_keys": [
+        "https://modal.com/blog/reprogramming-rubin"
+      ],
+      "merge_commit": null,
+      "merged_at": null,
+      "last_verified_at": "2026-12-11T00:13:25.315Z",
+      "last_reported_at": "gpu/20261211.md#locality",
+      "core_conclusion": "Modal 的新文章把 Rubin 权重、state 和 cache 分到各 die 的 HBM，再按运行 SM 所属 die 调度工作，减少跨 die 读取。作者指出收益不仅来自带宽：跨 die traffic 也增加功耗并压低计算时钟。其 Kimi K3.1 Pro、8×VR200 TP8 测试中，localized MoE 让 80—160 verify tokens 的整步快 4%—5%，能耗下降 2%—4%。这是作者新增测量，不是硬件能力本周首次出现。\n\n文章还用 TMA validity reporting 替代软件 sentinel 轮询，减少 HBM→寄存器→共享内存的周转；小于微秒的 handoff 数字受计时粒度限制。locality、数据就绪检查与 adaptive compression 是三件事，也不等同 2:4 pruning。相关工作在 Kimi 上验证，对 V4.1 的迁移仍需另证。",
+      "open_questions": [
+        "继续跟踪正式发布、目标模型端到端精度与性能；无新增证据不重报"
+      ]
+    },
+    {
+      "topic_id": "20261211-tma",
+      "category": "gpu",
+      "framework_or_vendor": "NVIDIA Rubin",
+      "title": "Triton Gluon：TMA validity 与 conditional barrier 接口合入",
+      "status": "已合入主分支",
+      "event_date": "2026-12-05",
+      "canonical_sources": [
+        "https://github.com/triton-lang/triton/pull/11085",
+        "https://github.com/triton-lang/triton/pull/13146"
+      ],
+      "canonical_source_keys": [
+        "https://github.com/triton-lang/triton/pull/11085",
+        "https://github.com/triton-lang/triton/pull/13146"
+      ],
+      "merge_commit": "c5b16c7a8cd8b469549ff588bb2a083e5b554664",
+      "merged_at": "2026-12-05T01:48:03Z",
+      "last_verified_at": "2026-12-11T00:13:25.315Z",
+      "last_reported_at": "gpu/20261211.md#tma",
+      "core_conclusion": "Gluon 新增 TMA validity checking，让 global memory 内容本身携带 producer 的就绪信号；consumer 的异步 copy 同时报告数据是否有效。配套 mbarrier 接口可查询 conditional phase 的 report predicate，支持 block 粒度交接，减少必须等待整个 producer kernel 结束的串行依赖。\n\n实现包含 FP4／FP8 等 validity 标记粒度及编译 lowering，随后又按 descriptor dtype 推断格式。它是 Rubin 供数和同步接口，不是检测 activation 是否可剪枝，也不压缩 KV。合入代码证明编译器入口可用，但没有 V4.1 整模型收益数字；硬件机制与新增实测可参见上项。",
+      "open_questions": [
+        "继续跟踪正式发布、目标模型端到端精度与性能；无新增证据不重报"
+      ]
+    },
+    {
+      "topic_id": "20261211-sf",
+      "category": "gpu",
+      "framework_or_vendor": "NVIDIA Rubin",
+      "title": "MegaMoE scale 传输：plain TMA 恢复为受限 opt-in",
+      "status": "已合入主分支",
+      "event_date": "2026-12-11",
+      "canonical_sources": [
+        "https://github.com/NVIDIA/TensorRT-LLM/pull/23553"
+      ],
+      "canonical_source_keys": [
+        "https://github.com/NVIDIA/TensorRT-LLM/pull/23553"
+      ],
+      "merge_commit": "dd852f370001fdb6b11745d2a1692921623c1629",
+      "merged_at": "2026-12-10T22:01:39Z",
+      "last_verified_at": "2026-12-11T00:13:25.315Z",
+      "last_reported_at": "gpu/20261211.md#sf",
+      "core_conclusion": "TensorRT-LLM 此前用带 call tag 的 LL words 传输 scale，增加线缆数据量、共享 inbox 和逐 word 轮询。新实现允许大规模 SM107 EP32 generation workload 显式选择 plain TMA scale plane，针对至少 4 MiB 的 plane 和限定 row width 启用，并把选择加入 kernel cache key。\n\n作者在 32×VR200 的指定 MoE benchmark 上报告约 16%—20% 延迟下降，属于算子结果。更关键的边界是上游 zero-tile／no-rows epoch ordering race 尚未修复，默认仍关闭，公开测试只覆盖列出的 workload。它提示 scale metadata 的通信协议本身可能成为瓶颈，不能把该 opt-in 描述为已经安全默认启用的性能修复。",
+      "open_questions": [
+        "继续跟踪正式发布、目标模型端到端精度与性能；无新增证据不重报"
+      ]
+    },
+    {
+      "topic_id": "20261211-amd",
+      "category": "gpu",
+      "framework_or_vendor": "AMD Instinct",
+      "title": "MI350 系列新技术文章：MXFP4 expert 与 persistent decode 分别解决不同瓶颈",
+      "status": "技术文章／新增测量",
+      "event_date": "2026-12-04",
+      "canonical_sources": [
+        "https://www.amd.com/en/developer/resources/technical-articles/2026/day-0-support-for-qwen-4-0-on-amd-instinct-gpus.html"
+      ],
+      "canonical_source_keys": [
+        "https://www.amd.com/en/developer/resources/technical-articles/2026/day-0-support-for-qwen-4-0-on-amd-instinct-gpus.html"
+      ],
+      "merge_commit": null,
+      "merged_at": null,
+      "last_verified_at": "2026-12-11T00:13:25.315Z",
+      "last_reported_at": "gpu/20261211.md#amd",
+      "core_conclusion": "AMD 的 Qwen4-35B-A3B 技术文章区分了两种负载：低并发时 decode 主要受大量小 kernel launch 限制，persistent FlyDSL 路径将多层合并执行；并发升高、访问更多 expert 后，权重带宽成为重点，加载时将 routed experts 转成 MXFP4，其他 linear 保留 checkpoint 精度。\n\n在单 MI350X、并发 64 的作者配置中，MXFP4 experts 比 BF16 experts 提升 output throughput 54%；这不是低并发 monokernel 的独立收益。monokernel 仅覆盖最多 16 rows，较大 step 自动回退。该文章同时解释 MTP 必须继承 target 的逐层量化 override，避免误量化 draft。其经验可用于分析 V4.1 的 launch／带宽瓶颈，但模型与实测均为 Qwen4。",
+      "open_questions": [
+        "继续跟踪正式发布、目标模型端到端精度与性能；无新增证据不重报"
+      ]
+    },
+    {
+      "topic_id": "20261211-prq",
+      "category": "gpu",
+      "framework_or_vendor": "跨框架算子：FlashInfer",
+      "title": "实验性 PRQ：1—3 bit seed 权重在 SM12x kernel 内展开",
+      "status": "已合入主分支",
+      "event_date": "2026-12-10",
+      "canonical_sources": [
+        "https://github.com/flashinfer-ai/flashinfer/pull/10554"
+      ],
+      "canonical_source_keys": [
+        "https://github.com/flashinfer-ai/flashinfer/pull/10554"
+      ],
+      "merge_commit": "4c144e86a1649c1b92392e91f068077918c5dfac",
+      "merged_at": "2026-12-10T03:55:48Z",
+      "last_verified_at": "2026-12-11T00:13:25.315Z",
+      "last_reported_at": "gpu/20261211.md#prq",
+      "core_conclusion": "FlashInfer B12X 新增 PRQ 权重表示，用短随机 seed 与 signed E4M3 group scale 保存权重，kernel 内经固定生成器展开成 E2M1 值，避免先构建整份 BF16 或 NVFP4 副本。dense GEMM 支持三种 seed 格式，fused MoE 的新增入口为 PRQ2；同一份权重可用于 A16 decode 和 A4 prefill。计入 group-128 scale 后，三档分别约为 1.0625、2.0625 和 3.0625 bits/weight。\n\n这是压缩存储配合计算时展开，不是硬件原生 1-bit／2-bit MMA。功能位于 experimental SM12x backend，需显式选择且受 shape、scale group 与 activation 配置限制。公开示例比较解码后权重 reference，证明 kernel 计算路径；这不等于原模型压缩后的任务精度，也没有通用整模型收益保证。",
+      "open_questions": [
+        "继续跟踪正式发布、目标模型端到端精度与性能；无新增证据不重报"
+      ]
     }
   ],
   "watchlist": [
     {
       "topic_id": "RUBIN-ADAPTIVE-COMPRESSION",
-      "status": "官方旧机制已确认；本期新增 CUTLASS sparse FP4 接口与研究补录",
+      "status": "官方adaptive compression旧机制保持已确认；本期新增locality测量与Triton TMA validity实现，非新的压缩格式",
       "last_reported_at": "gpu/0928.md",
       "open_questions": [
         "继续跟踪 adaptive compression 的新执行证据与端到端收益；不混同 VRFP4 论文命名"
       ],
-      "last_verified_at": "2026-12-04T00:06:41.096130+00:00",
+      "last_verified_at": "2026-12-11T00:13:25.315Z",
       "canonical_sources": [
         "https://developer.nvidia.com/blog/inside-nvidia-rubin-gpu-architecture-powering-the-era-of-agentic-ai/"
       ]
     },
     {
       "topic_id": "DEEPINFER-PUBLIC-RUNTIME",
-      "last_verified_at": "2026-12-04T00:06:41.096130+00:00",
-      "last_verified_commit": "700814822b63fd04b73146b7deb346380cd90351",
-      "status": "本期 runtime 更新已核验并报道",
+      "last_verified_at": "2026-12-11T00:13:25.315Z",
+      "last_verified_commit": "f894829c56c72ac9cfc5ecae95fbe3583c9b0e60",
+      "status": "本周评估与部署Q&A更新；未发现值得重复介绍的runtime能力新增，生态优化单独检索并入选",
       "last_reported_at": "inference/20261204.md#deepinfer",
       "open_questions": [
         "官方完整 serving 交付和支持范围变化"
@@ -2623,18 +3089,18 @@
     "ai-dynamo/dynamo": 100
   },
   "schema_version": 1,
-  "issue": "20261204",
+  "issue": "20261211",
   "timezone": "Asia/Shanghai",
-  "scheduled_at": "2026-12-04T08:00:00+08:00",
-  "window_start": "2026-11-27T08:00:00+08:00",
-  "window_end_exclusive": "2026-12-04T08:00:00+08:00",
-  "verified_at": "2026-12-04T00:06:41.096130+00:00",
+  "scheduled_at": "2026-12-11T08:00:00+08:00",
+  "window_start": "2026-12-04T08:00:00+08:00",
+  "window_end_exclusive": "2026-12-11T08:00:00+08:00",
+  "verified_at": "2026-12-11T00:13:25.315Z",
   "coverage_limitations": [
-    "高提交量仓库抽样非穷尽，核心方向定向搜索补足",
-    "CANN 最新原始技术公告、AWS Trainium4 细节覆盖不足",
-    "slime 检索入口 HTTP422，未据此断言无更新"
+    "Intel、昇腾官方入窗博客不足；已有CANN版本页不冒充本周发布",
+    "部分项目仅关键词提交检索；PR返回上限30/50，非穷尽",
+    "AWS Trainium4官方页面与检索发布日期不同，未认定入窗"
   ],
-  "publication_date": "2026-12-04",
+  "publication_date": "2026-12-11",
   "issue_history": [
     {
       "issue": "20261023",
@@ -2784,33 +3250,62 @@
         "20261127-flashinfer-release",
         "20261127-onednn-preconvert"
       ]
+    },
+    {
+      "issue": "20261204",
+      "window_start": "2026-11-27T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-04T08:00:00+08:00",
+      "publication_date": "2026-12-04",
+      "current_topic_ids": [
+        "20261204-traffic",
+        "20261204-miles-thd",
+        "20261204-miles-amax",
+        "20261204-te-w4a8",
+        "20261204-megatron-mixed",
+        "20261204-vr-sparse",
+        "20261204-zenmargin",
+        "20261204-deepinfer",
+        "20261204-eplb",
+        "20261204-rubin-numerics",
+        "20261204-shardq",
+        "20261204-opus",
+        "20261204-hicache",
+        "20261204-h20",
+        "20261204-mhc",
+        "20261204-a3",
+        "20261204-draftkv",
+        "20261204-sm107",
+        "20261204-autoround",
+        "20261204-cutlass",
+        "20261204-locality",
+        "20261204-smallm",
+        "20261204-amd-glm",
+        "20261204-intel"
+      ]
     }
   ],
   "current_topic_ids": [
-    "20261204-traffic",
-    "20261204-miles-thd",
-    "20261204-miles-amax",
-    "20261204-te-w4a8",
-    "20261204-megatron-mixed",
-    "20261204-vr-sparse",
-    "20261204-zenmargin",
-    "20261204-deepinfer",
-    "20261204-eplb",
-    "20261204-rubin-numerics",
-    "20261204-shardq",
-    "20261204-opus",
-    "20261204-hicache",
-    "20261204-h20",
-    "20261204-mhc",
-    "20261204-a3",
-    "20261204-draftkv",
-    "20261204-sm107",
-    "20261204-autoround",
-    "20261204-cutlass",
-    "20261204-locality",
-    "20261204-smallm",
-    "20261204-amd-glm",
-    "20261204-intel"
+    "20261211-facet",
+    "20261211-lora",
+    "20261211-master",
+    "20261211-quant",
+    "20261211-bitonic",
+    "20261211-msa2",
+    "20261211-dispatch",
+    "20261211-dspark",
+    "20261211-opus",
+    "20261211-prefill",
+    "20261211-ascend-host",
+    "20261211-ascend-hbm",
+    "20261211-v2",
+    "20261211-draft",
+    "20261211-modelopt",
+    "20261211-q8",
+    "20261211-locality",
+    "20261211-tma",
+    "20261211-sf",
+    "20261211-amd",
+    "20261211-prq"
   ],
   "revision": 1,
   "research_supplement": {
@@ -6158,5 +6653,2220 @@
       "论文 ZenMargin UTC 2026-11-28T23:02:29Z 换算到 11月29日",
       "未将 ModelOpt rc 版本号单独作为技术推荐"
     ]
+  },
+  "coverage_records_20261211": [
+    {
+      "source_group": "hw",
+      "method": "官方入口及关键词网络检索",
+      "window": "2026-12-04T08:00:00+08:00/2026-12-11T08:00:00+08:00",
+      "sources": [
+        {
+          "url": "https://developer.nvidia.com/blog/measure-gpu-compute-efficiency-at-scale-with-nvidia-tensor-flop-utilization/",
+          "title": "Measure GPU Compute Efficiency at Scale with NVIDIA Tensor Flop Utilization | NVIDIA Technical Blog",
+          "date": "2026-12-04"
+        },
+        {
+          "url": "https://www.amazon.science/blog/aws-trainium4-delivers-the-full-value-of-4-bit-ai-with-almost-nothing-wasted",
+          "title": "AWS Trainium4 delivers the full value of 4-bit AI, with almost nothing wasted - Amazon Science",
+          "date": "2026-12-04"
+        },
+        {
+          "url": "https://nvidia.github.io/TensorRT-LLM/features/quantization.html",
+          "title": "Quantization — TensorRT LLM - nvidia.github.io",
+          "date": null
+        },
+        {
+          "url": "https://www.scan.co.uk/info/content-hub/ai-newsletter-december-2026",
+          "title": "AI Newsletter December 2026 | Scan AI | SCAN UK",
+          "date": null
+        },
+        {
+          "url": "https://www.datacenterdynamics.com/en/news/aws-launches-nvidia-vera-rubin-ultraservers-and-instances-powered-by-rubin-gpus/",
+          "title": "AWS launches Nvidia Vera Rubin UltraServers and instances powered by Rubin GPUs - DCD",
+          "date": "2026-12-09"
+        },
+        {
+          "url": "https://www.arex-research.com/articles/4daabc1b-3649-4cad-8cf6-6217db1810fe",
+          "title": "Inferact 与 Google 联合提交 Kimi K3.1 Pro 的 TPUv7 推理成绩：与 GB300 NVL72 相当，每美元性能达 GB200 NVL72 的 2.3 倍以上 | AREX",
+          "date": "2026-12-07"
+        },
+        {
+          "url": "https://builder.aws.com/content/3N8mqr6a7B9s21sxSh89DzRPLYX/re-architecting-the-cloud-for-the-agentic-era-inside-matt-garmans-aws-reinvent-keynote",
+          "title": "Re-architecting the Cloud for the Agentic Era: Inside Matt Garman’s AWS re:Invent 2026 Keynote | AWS Builder Center",
+          "date": "2026-12-07"
+        },
+        {
+          "url": "https://docs.nvidia.com/cutlass/latest/CHANGELOG.html",
+          "title": "Changelog — NVIDIA CUTLASS Documentation",
+          "date": null
+        },
+        {
+          "url": "https://rocm.docs.amd.com/en/develop/about/release-notes.html",
+          "title": "ROCm Core SDK 10.2.0 release notes",
+          "date": "2026-11-18"
+        },
+        {
+          "url": "https://rocm.docs.amd.com/en/docs-10.2.0/about/release-notes.html",
+          "title": "ROCm Core SDK 10.2.0 release notes — AMD ROCm 10.2.0",
+          "date": "2026-11-18"
+        }
+      ],
+      "result": "候选已核对并筛选"
+    },
+    {
+      "source_group": "papers",
+      "method": "官方入口及关键词网络检索",
+      "window": "2026-12-04T08:00:00+08:00/2026-12-11T08:00:00+08:00",
+      "sources": [
+        {
+          "url": "https://arxiv.org/abs/2612.10972",
+          "title": "CoSR: Memory-Efficient FP8 Training for Multitask Reinforcement Learning",
+          "date": "2026-12-07"
+        },
+        {
+          "url": "https://arxiv.org/abs/2612.15379",
+          "title": "[2612.15379] FR-FP4: Designing a Fault-Resilient FP4 Quantization for LLMs",
+          "date": "2026-12-09"
+        },
+        {
+          "url": "https://arxiv.org/abs/2612.12957",
+          "title": "Quantization Scientist: Agent-Driven Discovery of Optimized Quantization Recipes for LLM Serving",
+          "date": "2026-12-08"
+        },
+        {
+          "url": "https://arxiv.org/abs/2612.13790",
+          "title": "[2612.13790] BiTonic: Unlocking NVFP4 KV Cache for Long-Context LLM Decoding on FP8 Tensor Cores",
+          "date": "2026-12-08"
+        },
+        {
+          "url": "https://arxiv.org/abs/2612.10105",
+          "title": "GALA: Global Amortized Latent Attention for KV Cache Compression",
+          "date": "2026-12-06"
+        },
+        {
+          "url": "https://arxiv.org/abs/2612.12992",
+          "title": "FacetMoE: Rethinking MoE Training for Fine-Grained Experts",
+          "date": "2026-12-08"
+        },
+        {
+          "url": "https://arxiv.org/abs/2612.10603",
+          "title": "Compression of Constant Matrix Multiplication with Column-Paired Common Subexpression-based Quantization",
+          "date": "2026-12-07"
+        },
+        {
+          "url": "https://arxiv.org/abs/2612.11281",
+          "title": "Where the Weights Are: Embedding-Aware Pruning, Distillation, and Quantization of BiLSTM Sentiment Classifiers for CPU Deployment",
+          "date": "2026-12-07"
+        },
+        {
+          "url": "https://arxiv.org/pdf/2612.00568",
+          "title": "Quantization Everywhere with Rotated Fourier Surrogate",
+          "date": null
+        },
+        {
+          "url": "https://arxiv.org/abs/2612.04850",
+          "title": "CHALICE: Hardware-Legal Code and Scale Optimization for FP4 Quantization",
+          "date": "2026-12-03"
+        }
+      ],
+      "result": "候选已核对并筛选"
+    },
+    {
+      "source_group": "rubin",
+      "method": "官方入口及关键词网络检索",
+      "window": "2026-12-04T08:00:00+08:00/2026-12-11T08:00:00+08:00",
+      "sources": [
+        {
+          "url": "https://modal.com/blog/reprogramming-rubin",
+          "title": "Reprogramming kernels for Rubin",
+          "date": "2026-12-08"
+        },
+        {
+          "url": "https://dev.to/felipe0liveira/inference-at-the-breaking-point-admission-control-faster-drafting-and-cheaper-kv-caches-take-1db8",
+          "title": "Inference at the Breaking Point — Admission Control, Faster Drafting, and Cheaper KV Caches Take the Spotlight - DEV Community",
+          "date": "2026-12-09"
+        },
+        {
+          "url": "https://github.com/triton-lang/triton/pull/13148",
+          "title": "[Gluon][Rubin] Expose packed fp16 exp2 and use it in the attention example · triton-lang/triton#13148",
+          "date": "2026-12-06"
+        },
+        {
+          "url": "https://arxiv.org/html/2611.25717",
+          "title": "Accurate FP4 Quantization with 2:4 Sparsity on Vera Rubin",
+          "date": "2026-11-19"
+        },
+        {
+          "url": "https://arxiv.org/abs/2611.25717",
+          "title": "[2611.25717] VR-SparseQuant: Accurate FP4 Quantization with 2:4 Sparsity on Vera Rubin",
+          "date": "2026-11-19"
+        },
+        {
+          "url": "https://nvidia.github.io/TensorRT-LLM/features/quantization.html",
+          "title": "Quantization — TensorRT LLM - nvidia.github.io",
+          "date": null
+        },
+        {
+          "url": "https://github.com/NVIDIA/cutlass/blob/main/examples/python/CuTeDSL/cute_ext/rubin/sparse_blockscaled_gemm_persistent.py",
+          "title": "NVIDIA/cutlass/examples/python/CuTeDSL/cute_ext/rubin/sparse_blockscaled_gemm_persistent.py",
+          "date": null
+        },
+        {
+          "url": "https://www.scan.co.uk/info/content-hub/ai-newsletter-december-2026",
+          "title": "AI Newsletter December 2026 | Scan AI | SCAN UK",
+          "date": "2026-12-10"
+        },
+        {
+          "url": "https://bssoss-academy.dev/ai-infrastructure/latest-developments/nvidia-vera-rubin-nvl72",
+          "title": "NVIDIA Vera Rubin NVL72: the rack-scale system after Blackwell Ultra | BSS/OSS Academy",
+          "date": null
+        },
+        {
+          "url": "https://pulseaugur.com/cluster/395148-nvidia-s-rubin-gpus-boost-ai-performance-demanding-kernel-optimization",
+          "title": "Nvidia's Rubin GPUs boost AI performance, demanding kernel optimization · PulseAugur",
+          "date": "2026-12-08"
+        }
+      ],
+      "result": "候选已核对并筛选"
+    },
+    {
+      "source_group": "intel",
+      "method": "官方入口及关键词网络检索",
+      "window": "2026-12-04T08:00:00+08:00/2026-12-11T08:00:00+08:00",
+      "sources": [
+        {
+          "url": "https://github.com/uxlfoundation/oneDNN/pulls",
+          "title": "Pull requests · uxlfoundation/oneDNN · GitHub",
+          "date": null
+        },
+        {
+          "url": "https://community.intel.com/t/arc-pro-b65-onemkl-2026-2-2-fp16-gemm-incorrect-finite-results-with-beta-0/145354",
+          "title": "Arc Pro B65: oneMKL 2026.2.2 FP16 GEMM incorrect finite results with beta=0",
+          "date": "2026-02-02"
+        },
+        {
+          "url": "https://www.intel.com/content/www/us/en/developer/articles/release-notes/oneapi-toolkit/2026.html",
+          "title": "Intel® oneAPI Toolkit Release Notes and System Requirements",
+          "date": "2026-10-22"
+        },
+        {
+          "url": "https://www.intel.com/content/www/us/en/developer/articles/release-notes/oneapi-toolkit/2026.html?current=1",
+          "title": "Intel® oneAPI Toolkit Release Notes and System Requirements",
+          "date": "2026-10-22"
+        },
+        {
+          "url": "https://github.com/uxlfoundation/oneDNN/releases",
+          "title": "Releases · uxlfoundation/oneDNN · GitHub",
+          "date": null
+        },
+        {
+          "url": "https://github.com/openvinotoolkit/openvino/blob/master/src/plugins/intel_npu/README.md",
+          "title": "openvino/src/plugins/intel_npu/README.md at master ... - GitHub",
+          "date": null
+        },
+        {
+          "url": "https://github.com/openvinotoolkit/openvino/blob/master/docs/articles_en/openvino-workflow/running-inference/inference-devices-and-modes/npu-device.rst",
+          "title": "openvinotoolkit/openvino/docs/articles_en/openvino-workflow/running-inference/inference-devices-and-modes/npu-device.rst",
+          "date": null
+        },
+        {
+          "url": "https://uxlfoundation.github.io/oneDNN/dev_guide_data_types.html",
+          "title": "Data Types — oneDNN v3.15.0 documentation",
+          "date": null
+        },
+        {
+          "url": "https://uxlfoundation.github.io/oneDNN/v3.14/dev_guide_graph_low_precision.html",
+          "title": "Low Precision — oneDNN v3.14.2 documentation",
+          "date": null
+        },
+        {
+          "url": "https://www.intel.com/content/www/us/en/developer/tools/oneapi/onednn.html",
+          "title": "Intel® oneAPI Deep Neural Network Library (oneDNN)",
+          "date": "2026-10-19"
+        }
+      ],
+      "result": "未取得可独立推荐的入窗官方技术博客；框架证据另列"
+    },
+    {
+      "source_group": "ascend",
+      "method": "官方入口及关键词网络检索",
+      "window": "2026-12-04T08:00:00+08:00/2026-12-11T08:00:00+08:00",
+      "sources": [
+        {
+          "url": "https://asc.gitcode.com/api/SIMD-API/adv_api/cube_compute/Matmul_Kernel/SetQuantVector.html",
+          "title": "Ascend C",
+          "date": null
+        },
+        {
+          "url": "https://www.hiascend.com/en-sg/document/detail/en/CANNCommunityEdition/920/API/aolapi/context/ops-nn/torchapi_quant_matmul_activation_quant.md",
+          "title": "quant_matmul_activation_quant-NN APIs (torch)-Operator APIs (torch_extension)-Operator Library-API References-CANN9.2.X开发文档-昇腾社区",
+          "date": null
+        },
+        {
+          "url": "https://www.hiascend.com/document/detail/en/CANNCommunityEdition/900/programug/Ascendcopdevg/atlas_ascendc_10_10029.html",
+          "title": "昇腾社区官网-昇腾万里 让智能无所不及",
+          "date": null
+        },
+        {
+          "url": "https://docs.sglang.io/docs/advanced_features/quantization",
+          "title": "Quantization - SGLang Documentation",
+          "date": null
+        },
+        {
+          "url": "https://www.hiascend.com/document/detail/en/CANNCommunityEdition/910/index/index.html",
+          "title": "Before You Start-CANN9.1.X开发文档",
+          "date": "2026-09-21"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm-ascend/blob/main/vllm_ascend/ops/triton/docs/turboquant_finalize.md",
+          "title": "vllm-project/vllm-ascend/vllm_ascend/ops/triton/docs/turboquant_finalize.md",
+          "date": null
+        },
+        {
+          "url": "https://news.mydrivers.com/blog/20261209.htm",
+          "title": "快科技资讯2026年12月09日Blog版-资讯中心-科技改变生活",
+          "date": null
+        },
+        {
+          "url": "https://www.hiascend.com/document/detail/zh/CANNCommunityEdition/920/index/index.html",
+          "title": "昇腾社区官网-昇腾万里 让智能无所不及",
+          "date": null
+        },
+        {
+          "url": "https://www.hiascend.com/eng/cann",
+          "title": "CANN",
+          "date": null
+        },
+        {
+          "url": "https://www.hiascend.com/document/detail/en/CANNCommunityEdition/910/compiler/AscendNPUIR/docs/source/en/developer_guide/features/cv_optimization.md",
+          "title": "Cube and Vector Optimization-Key Features-Developer Guide ...",
+          "date": "2026-09-14"
+        }
+      ],
+      "result": "未取得可独立推荐的入窗官方技术博客；框架证据另列"
+    },
+    {
+      "source_group": "rest",
+      "method": "官方入口及关键词网络检索",
+      "window": "2026-12-04T08:00:00+08:00/2026-12-11T08:00:00+08:00",
+      "sources": [
+        {
+          "url": "https://github.com/LMCache/LMCache/releases",
+          "title": "Releases · LMCache/LMCache · GitHub",
+          "date": null
+        },
+        {
+          "url": "https://github.com/NVIDIA/Model-Optimizer/blob/main/CHANGELOG.rst",
+          "title": "Model-Optimizer/CHANGELOG.rst at main · NVIDIA/Model-Optimizer · GitHub",
+          "date": null
+        },
+        {
+          "url": "https://github.com/intel/auto-round",
+          "title": "GitHub - intel/auto-round: PTQ-Level Efficiency, QAT-Level Accuracy | 训练后量化的效率，量化感知训练的精度 · GitHub",
+          "date": null
+        },
+        {
+          "url": "https://github.com/deepseek-ai/DeepInfer",
+          "title": "GitHub - deepseek-ai/DeepInfer: DeepInfer: High-performance, large-scale inference framework for DeepSeek models · GitHub",
+          "date": "2026-10-22"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/blob/main/docs/features/quantization/README.md",
+          "title": "vllm/docs/features/quantization/README.md at main · vllm ...",
+          "date": null
+        },
+        {
+          "url": "https://github.com/PrimeIntellect-ai/prime-rl/releases/tag/v0.12.0",
+          "title": "Release v0.12.0 · PrimeIntellect-ai/prime-rl · GitHub",
+          "date": "2026-12-04"
+        },
+        {
+          "url": "https://github.com/deepseek-ai/DeepEP",
+          "title": "GitHub - deepseek-ai/DeepEP: DeepEP: an efficient expert-parallel communication library · GitHub",
+          "date": null
+        },
+        {
+          "url": "https://docs.vllm.ai/en/latest/features/quantization/llm_compressor",
+          "title": "LLM Compressor ¶",
+          "date": null
+        },
+        {
+          "url": "https://github.com/LMCache/lmcache-vllm/releases",
+          "title": "Releases · LMCache/lmcache-vllm · GitHub",
+          "date": null
+        },
+        {
+          "url": "https://github.com/deepseek-ai/DeepGEMM",
+          "title": "GitHub - deepseek-ai/DeepGEMM: DeepGEMM: clean and efficient BLAS kernel library on GPU · GitHub",
+          "date": "2025-02-13"
+        }
+      ],
+      "result": "候选已核对并筛选"
+    },
+    {
+      "source_group": "p0",
+      "method": "官方入口及关键词网络检索",
+      "window": "2026-12-04T08:00:00+08:00/2026-12-11T08:00:00+08:00",
+      "sources": [
+        {
+          "url": "https://www.deepspeed.ai/tutorials/subchannel-quantized-training/",
+          "title": "Subchannel FP8/INT8 Quantized Training - DeepSpeed",
+          "date": "2026-12-09"
+        },
+        {
+          "url": "https://arxiv.org/abs/2612.12992",
+          "title": "FacetMoE: Rethinking MoE Training for Fine-Grained Experts",
+          "date": "2026-12-08"
+        },
+        {
+          "url": "https://www.deepspeed.ai/tutorials/autotp-training/",
+          "title": "Automatic Tensor Parallelism (Training) - DeepSpeed",
+          "date": "2026-12-09"
+        },
+        {
+          "url": "https://www.deepspeed.ai/tutorials/mixed_precision_zeropp/",
+          "title": "Mixed Precision ZeRO++ - DeepSpeed",
+          "date": "2026-12-07"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Model-Optimizer/blob/main/CHANGELOG.rst",
+          "title": "Model-Optimizer/CHANGELOG.rst at main · NVIDIA/Model-Optimizer · GitHub",
+          "date": null
+        },
+        {
+          "url": "https://github.com/NVIDIA/Megatron-LM/blob/main/examples/post_training/modelopt/README.md",
+          "title": "NVIDIA/Megatron-LM/examples/post_training/modelopt/README.md",
+          "date": null
+        },
+        {
+          "url": "https://www.deepspeed.ai/tutorials/ds-sequence/",
+          "title": "Getting Started with DeepSpeed-Ulysses for Training Transformer Models with Extreme Long Sequences - DeepSpeed",
+          "date": "2026-12-09"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Megatron-LM/blob/main/docs/user-guide/features/low_precision_training.md",
+          "title": "NVIDIA/Megatron-LM/docs/user-guide/features/low_precision_training.md",
+          "date": null
+        },
+        {
+          "url": "https://github.com/whitecircle/halo/blob/main/agent-docs/optimization/low-precision-moe-kernels.md",
+          "title": "whitecircle/halo/agent-docs/optimization/low-precision-moe-kernels.md",
+          "date": null
+        },
+        {
+          "url": "https://github.com/NVIDIA/Megatron-LM/blob/main/megatron/core/extensions/TransformerEngineMixedPrecision.md",
+          "title": "NVIDIA/Megatron-LM/megatron/core/extensions/TransformerEngineMixedPrecision.md",
+          "date": null
+        }
+      ],
+      "result": "候选已核对并筛选"
+    },
+    {
+      "source_group": "p1",
+      "method": "官方入口及关键词网络检索",
+      "window": "2026-12-04T08:00:00+08:00/2026-12-11T08:00:00+08:00",
+      "sources": [
+        {
+          "url": "https://gpuwerk.com/blog/inference-engine-updates-december-2026",
+          "title": "Inference engine updates, December 2026: what changed on DGX Spark | GPUwerk",
+          "date": "2026-12-07"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/72087",
+          "title": "[Qwen4Exp] Support the NVFP4 KV cache for QSA on SM11x-12x by gau-nernst · Pull Request #72087 · vllm-project/vllm · GitHub",
+          "date": "2026-12-05"
+        },
+        {
+          "url": "https://github.com/ggml-org/llama.cpp/pull/33679",
+          "title": "ggml-cpu: add AArch64 NEON quantize kernels · ggml-org/llama.cpp#33679",
+          "date": "2026-12-04"
+        },
+        {
+          "url": "https://mindpattern.ai/s/2026-12-09-vllm-now-sends-small-batch-fp8-matmuls-on-b200-and-b300-to-flashinfer-s-trt-llm-kerne",
+          "title": "vLLM now sends small-batch FP8 matmuls on B200 and B300 to FlashInfer's TRT-LLM kernel, cutting single-stream TPOT about 12%. | MindPattern",
+          "date": "2026-12-09"
+        },
+        {
+          "url": "https://newreleases.io/project/github/NVIDIA/TensorRT-LLM/release/v1.4.0rc6",
+          "title": "NVIDIA/TensorRT-LLM v1.4.0rc6 on GitHub",
+          "date": "2026-12-09"
+        },
+        {
+          "url": "https://ai-v5.github.io/LLMNews/en/2026/12/10/blackwell-small-batch-block-fp8-decode/",
+          "title": "Same FP8, faster decoding: why vLLM switches GEMM kernels on Blackwell · LLMNews",
+          "date": "2026-12-10"
+        },
+        {
+          "url": "https://mindpattern.ai/s/2026-12-10-vllm-can-store-mamba2-ssm-state-in-int8-or-fp8-which-fits-64-more-concurrent-requests",
+          "title": "vLLM can store Mamba2 SSM state in INT8 or FP8, which fits 64% more concurrent requests in the same cache. | MindPattern",
+          "date": "2026-12-10"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23665",
+          "title": "[None][perf] KV cache manager v2: context-server runtime options, disk I/O write cap, and prefix key optimization · NVIDIA/TensorRT-LLM#23665",
+          "date": "2026-12-09"
+        },
+        {
+          "url": "https://github.com/ggml-org/llama.cpp/pull/33912",
+          "title": "qwen4exp : support FP8 KV cache by ggerganov · Pull Request #33912 · ggml-org/llama.cpp · GitHub",
+          "date": "2026-11-06"
+        },
+        {
+          "url": "https://github.com/flashinfer-ai/flashinfer/releases/tag/v0.7.7rc1",
+          "title": "Release Release v0.7.7rc1 · flashinfer-ai/flashinfer · GitHub",
+          "date": "2026-12-03"
+        }
+      ],
+      "result": "候选已核对并筛选"
+    },
+    {
+      "source_group": "p2",
+      "method": "官方入口及关键词网络检索",
+      "window": "2026-12-04T08:00:00+08:00/2026-12-11T08:00:00+08:00",
+      "sources": [
+        {
+          "url": "https://www.amd.com/en/developer/resources/technical-articles/2026/day-0-support-for-qwen-4-0-on-amd-instinct-gpus.html",
+          "title": "Qwen4-35B-A3B on AMD Instinct GPUs: Day 0 support and optimization",
+          "date": "2026-12-04"
+        },
+        {
+          "url": "https://ai-coding.wiselychen.com/minimax-mflashkv-ssd-kv-cache-hbm/",
+          "title": "KV Cache 搬家記：MiniMax MFlashKV 告訴我們什麼 | Wisely Chen",
+          "date": "2026-12-10"
+        },
+        {
+          "url": "https://www.amd.com/en/blogs/2026/increasing-inference-capacity-with-pebble-and-amd.html",
+          "title": "Increasing Inference Capacity with Pebble and AMD",
+          "date": "2026-12-04"
+        },
+        {
+          "url": "https://sysnote.net/news/llama-cpp-b13077-qwen4-35b-a3b-s-sparse-attention-now-covers-a-q8-0-kv-cache-on",
+          "title": "llama.cpp b13077: Qwen4-35B-A3B's sparse attention now covers a q8_0 KV cache on CUDA, up to 1.8x decode at 128K — sysnote",
+          "date": "2026-12-08"
+        },
+        {
+          "url": "https://dev.to/felipe0liveira/inference-at-the-breaking-point-admission-control-faster-drafting-and-cheaper-kv-caches-take-1db8",
+          "title": "Inference at the Breaking Point — Admission Control, Faster Drafting, and Cheaper KV Caches Take the Spotlight - DEV Community",
+          "date": "2026-12-09"
+        },
+        {
+          "url": "https://haveainews.com/en/news/minimax-open-sources-mflashkv-neural-network-kv-cache-moves-from-hbm-to-ssd",
+          "title": "MiniMax Open-Sources MFlashKV to Move KV Cache to SSD",
+          "date": "2026-12-10"
+        },
+        {
+          "url": "https://www.amd.com/en/blogs/2026/run-qwen4-35b-a3b-on-amd-ryzen-ai-max-agentic-and-pcs-radeon-gpus.html",
+          "title": "Run Qwen4 35B A3B on AMD Ryzen™ AI Max Agentic PCs and Radeon™ GPUs",
+          "date": "2026-12-04"
+        },
+        {
+          "url": "https://brandmediaworks.com/insights/b200-vs-h200",
+          "title": "B200 vs H200 vs H100: specs, cloud prices per hour and which workloads each fits",
+          "date": "2026-12-06"
+        },
+        {
+          "url": "https://trendoviz.com/news/amazon-s-ergo-model-aims-to-speed-up-long-running-ai-coding",
+          "title": "Amazon's Ergo Model Aims to Speed Up Long-Running AI Coding",
+          "date": "2026-12-09"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/72047",
+          "title": "[ROCm][Kernel] Add FP8 block-scaled MoE decode kernel for RDNA4 (gfx12) by Shan2L · Pull Request #72047 · vllm-project/vllm · GitHub",
+          "date": "2026-12-05"
+        }
+      ],
+      "result": "候选已核对并筛选"
+    },
+    {
+      "source_group": "p3",
+      "method": "官方入口及关键词网络检索",
+      "window": "2026-12-04T08:00:00+08:00/2026-12-11T08:00:00+08:00",
+      "sources": [
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/71581",
+          "title": "[ROCm][Perf][DSv4.1] DSpark context KV: one stacked WKV GEMM and a KV-only insert by shen-shanshan · Pull Request #71581 · vllm-project/vllm · GitHub",
+          "date": "2026-12-03"
+        },
+        {
+          "url": "https://github.com/lightseekorg/tokenspeed/pull/4275",
+          "title": "perf(dsv41): gfx950 full decode monokernel · lightseekorg/tokenspeed#4275",
+          "date": "2026-12-06"
+        },
+        {
+          "url": "https://docs.vllm.ai/en/latest/features/engram",
+          "title": "Engram: conditional memory via n-gram lookups ¶",
+          "date": null
+        },
+        {
+          "url": "https://hideepseek.com/news/",
+          "title": "DeepSeek 最新资讯与价格动态 | HiDeepSeek",
+          "date": null
+        },
+        {
+          "url": "https://docs.sglang.io/cookbook/autoregressive/DeepSeek/DeepSeek-V4_1",
+          "title": "DeepSeek-V4.1 - SGLang Documentation",
+          "date": null
+        },
+        {
+          "url": "https://github.com/beamivalice/sushi/blob/main/docs/dsv41-arch.md",
+          "title": "beamivalice/sushi/docs/dsv41-arch.md",
+          "date": null
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/blob/main/vllm/models/deepseek_v41/nvidia/specialized_decode/AGENTS.md",
+          "title": "vllm-project/vllm/vllm/models/deepseek_v41/nvidia/specialized_decode/AGENTS.md",
+          "date": null
+        },
+        {
+          "url": "https://www.jxxy.net/ai/articles/itwanger-deepseek-deepinfer-recipe-2113466504205549722/",
+          "title": "真正的 OpenAI，DeepSeek 开源内部推理框架 DeepInfer｜觉醒AI知识库",
+          "date": "2026-12-10"
+        },
+        {
+          "url": "https://aiwiki.ai/wiki/deepseek_engram",
+          "title": "Engram (DeepSeek conditional memory) | AI Wiki",
+          "date": "2026-12-09"
+        },
+        {
+          "url": "https://github.com/iamwavecut/ninfer-all/blob/master/docs/deepseek-v41.md",
+          "title": "iamwavecut/ninfer-all/docs/deepseek-v41.md",
+          "date": null
+        }
+      ],
+      "result": "候选已核对并筛选"
+    },
+    {
+      "source_group": "pr0",
+      "method": "GitHub merged PR 全窗口定向检索；返回上限30或50，非穷尽",
+      "window": "2026-12-04T00:00:00Z/2026-12-11T00:00:00Z",
+      "result": "候选按实际merged_at再次筛选",
+      "sources": [
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/71246",
+          "title": "[ROCm][Disagg][CI] Add DeepSeek-V4.1-Flash to MoRIIO model catalog",
+          "merged_at": "2026-12-07T04:25:56Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/72261",
+          "title": "[CI] Fix DeepSeek-V2-Lite EPLB and >50GB DeepSeek-V4.1 Xet downloads under pod isolation",
+          "merged_at": "2026-12-07T07:28:57Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/72941",
+          "title": "[ROCm][Docs] DeepSeek-V4.1-Flash: MI300X and MI325X AgentX presets from InferenceX #5046 and #5395",
+          "merged_at": "2026-12-09T17:41:40Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/72131",
+          "title": "[PP] Send sequence-parallel shards between stages for DeepSeek-V3.2/V4/V4.1, MiniMax-M3 and Step5",
+          "merged_at": "2026-12-08T01:25:01Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/71249",
+          "title": "[ROCm][Bugfix] Keep the amd-kernels serving transient free without the extensible KV cache",
+          "merged_at": "2026-12-10T07:44:03Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/71581",
+          "title": "[ROCm][Perf][DSv4.1] DSpark context KV: one stacked WKV GEMM and a KV-only insert",
+          "merged_at": "2026-12-04T15:56:22Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/69415",
+          "title": "[ROCm][Feat] Initial support for amd-kernels integration and add routes for DeepSeek-V4.1-Flash DEP8 path",
+          "merged_at": "2026-12-07T01:53:17Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/69090",
+          "title": "[ROCm][Perf][DSv4] gfx942 sparse MLA decode: one workgroup per 32 heads",
+          "merged_at": "2026-12-04T01:19:38Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/71947",
+          "title": "[PP] Unify intermediate tensor specs across the model runner and transports",
+          "merged_at": "2026-12-06T00:06:44Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/72383",
+          "title": "[ROCm][Perf][DSv4.1] Support EPLB initial placement for static mode and add expert placement plan for DeepSeek-V4.1-Flash",
+          "merged_at": "2026-12-09T16:17:33Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/71196",
+          "title": "[KV Connector][Mooncake] Add opt-in canonical_kv for only_restores_canonical_kv",
+          "merged_at": "2026-12-07T10:20:03Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/72539",
+          "title": "[Perf][Kernel] MegaMoE: pick the SM100 BLOCK_M from the mean tokens per EP rank",
+          "merged_at": "2026-12-09T22:59:29Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/71152",
+          "title": "[Perf][Startup] Warm up each MRV2 CUDA graph regime once",
+          "merged_at": "2026-12-10T03:58:37Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/71886",
+          "title": "[Bugfix] Fix NUMA bindings for external-LB child servers",
+          "merged_at": "2026-12-08T15:16:01Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/61962",
+          "title": "[AMD][DSV4.1Flash] Quantize MoE activations to MXFP8 before the MoRI dispatch",
+          "merged_at": "2026-12-04T08:05:11Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/71525",
+          "title": "[ROCm][Perf][DSv4.1] Use MHCPostOp for the DSpark draft's last post-mix",
+          "merged_at": "2026-12-04T01:54:20Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/68160",
+          "title": "[Quantization][ROCm] Remove `AITER_BF16_FP8_MOE_BOUND` patching in vLLM following AITER 0.1.29 bump",
+          "merged_at": "2026-12-07T16:27:11Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/72834",
+          "title": "Enable KV offloading for Qwen3.6-35B-A3B",
+          "merged_at": "2026-12-09T18:24:20Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/72065",
+          "title": "[ROCm][DSv4.1] Cache compiled launchers in gfx942 large-step MoE",
+          "merged_at": "2026-12-07T19:06:46Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/72322",
+          "title": "[ROCm] Bump AITER to v0.1.31.post1",
+          "merged_at": "2026-12-08T03:01:43Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/67756",
+          "title": "[Bugfix] Do not create CUDA contexts in API server processes",
+          "merged_at": "2026-12-06T03:02:17Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/71560",
+          "title": "[ROCm][Perf][DSv4.1] Build the SWA decode metadata in one or two launches at any batch size on gfx950",
+          "merged_at": "2026-12-04T01:56:45Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/71862",
+          "title": "[KV Connector] Add opt-in canonical_kv to SimpleCPUOffloadConnector",
+          "merged_at": "2026-12-07T10:19:29Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/70191",
+          "title": "[Perf][Spec Decode] Refill DSpark verification budget after DP sync",
+          "merged_at": "2026-12-10T03:09:04Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/71552",
+          "title": "[Feature][PCP] Enable multimodal PCP for Kimi-VL and Kimi-K2.5/K2.6",
+          "merged_at": "2026-12-08T06:26:32Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/71819",
+          "title": "[LoRA][Perf] Use grouped LoRA for DeepSeek-V4 wo_a",
+          "merged_at": "2026-12-08T03:45:30Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/72486",
+          "title": "[Refactor][PCP] Replace hardcoded sparse MLA CUDA graph allowlist with layer capability",
+          "merged_at": "2026-12-08T06:27:07Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/72621",
+          "title": "[ROCm][Bugfix][DSv4.1] Keep the amd_kernels indexer route's skip_decode within its own call",
+          "merged_at": "2026-12-08T11:45:27Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/68189",
+          "title": "[Bugfix][ROCm][DSv4.1] Fix online fp8_per_channel on gfx942 with and without --monokernel",
+          "merged_at": "2026-12-04T06:27:37Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/71425",
+          "title": "[Spec Decode] Build LiLiCorr inference buffers in the post-load hook",
+          "merged_at": "2026-12-09T00:39:49Z"
+        }
+      ]
+    },
+    {
+      "source_group": "pr1",
+      "method": "GitHub merged PR 全窗口定向检索；返回上限30或50，非穷尽",
+      "window": "2026-12-04T00:00:00Z/2026-12-11T00:00:00Z",
+      "result": "候选按实际merged_at再次筛选",
+      "sources": [
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/56062",
+          "title": "[Doc] [NVIDIA] cookbook: Add Vera Rubin recipe for DeepSeek-V4.1-Flash-1017",
+          "merged_at": "2026-12-08T20:03:09Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/54083",
+          "title": "[Fix] multimodal: Reject unmatched DeepSeek-V4.1 images before loading",
+          "merged_at": "2026-12-07T01:31:42Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/54082",
+          "title": "[Fix] multimodal: Preserve narrow images in DeepSeek-V4.1 preprocessing",
+          "merged_at": "2026-12-07T01:32:31Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/56967",
+          "title": "[Doc] [AMD] cookbook: Align DeepSeek-V4.1-Flash MI355X AgentX with InferenceX #5503",
+          "merged_at": "2026-12-10T09:44:29Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/55257",
+          "title": "[Feat] [NPU] engram: Support host offload for DeepSeek-V4.1 INT8 tables",
+          "merged_at": "2026-12-10T01:26:37Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/54661",
+          "title": "[Doc] [Ascend] DeepSeek-V4.1: Update Mooncake PD tutorial and add HiCache setup",
+          "merged_at": "2026-12-10T03:13:49Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/54096",
+          "title": "[Test] dsv41: Pin a quoted image placeholder rendering as text",
+          "merged_at": "2026-12-07T02:29:43Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/51400",
+          "title": "[Feat] lora: serve DeepSeek-V4/V4.1 routed-expert adapters",
+          "merged_at": "2026-12-04T03:45:40Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/52991",
+          "title": "[Fix] [NPU] kvcache: Match DeepSeek V4 pool budget to physical allocations",
+          "merged_at": "2026-12-05T02:30:54Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/51268",
+          "title": "[Perf] [AMD] dsv41: Sparse attention on aiter opus for the V41_NEW KV layout (4/5)",
+          "merged_at": "2026-12-08T06:28:05Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/54072",
+          "title": "[Fix] function_call: Localize root $ref in model structural tags for DeepSeek V4.1",
+          "merged_at": "2026-12-07T04:44:49Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/49500",
+          "title": "[Fix] [AMD] dsv4: Use the gfx942 FP4 indexer kernels",
+          "merged_at": "2026-12-07T02:47:42Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/53817",
+          "title": "[Feat] plugins: [RSI] Add opt-in forward hot reload for kernel-agent evaluation",
+          "merged_at": "2026-12-10T02:35:06Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/55088",
+          "title": "[Perf] [AMD] deepseek-v4.1: Default decoder SWA bounded replay on for PD prefill on ROCm",
+          "merged_at": "2026-12-09T22:02:26Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/55393",
+          "title": "[Feat] [NPU] mHC: Use the fused mHC post kernel for DeepSeek V4.1 on Ascend A2",
+          "merged_at": "2026-12-05T02:10:56Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/53428",
+          "title": "[Fix] dsv4: [sglang-miles] Keep the decoder SWA bounded replay off with LoRA",
+          "merged_at": "2026-12-04T05:37:22Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/51267",
+          "title": "[Perf] [AMD] dsv41: Run the gfx950 mHC boundary as one aiter FlyDSL mega-mHC launch (3/5)",
+          "merged_at": "2026-12-08T06:19:16Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/50111",
+          "title": "[Feat] HiCache: Support page_unified for DeepSeek V4/V4.1 and DSA pools",
+          "merged_at": "2026-12-09T03:01:24Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/55336",
+          "title": "[Doc] cookbook: Refresh SemiAnalysis AgentX launches (GLM-5.3 H200, DSV4.1 B300, Kimi-K3.1-Pro GB300)",
+          "merged_at": "2026-12-04T13:03:28Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/55025",
+          "title": "[Perf] lm_head: Add NVLink subgroup vocab-parallel LM head",
+          "merged_at": "2026-12-10T18:29:16Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/54951",
+          "title": "[Perf] [NVIDIA] deepseek_v4: Add mHC/RMSNorm PDL triggers and skip redundant MegaMoE fork",
+          "merged_at": "2026-12-04T21:17:00Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/56356",
+          "title": "[Doc] cookbook: Refresh SemiAnalysis AgentX launches (Qwen3.8 RTX PRO 6000, GLM-5.3 B300 / H200)",
+          "merged_at": "2026-12-08T12:38:39Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/55894",
+          "title": "[CI] [AMD] nightly-benchmark: Run AgentX on even days and the fixed-length bench on odd days",
+          "merged_at": "2026-12-10T20:20:44Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/54279",
+          "title": "[Perf] [SM80] deepseek_v4: Run the fused decode mHC post + combine + norm on SM80",
+          "merged_at": "2026-12-08T08:00:19Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/55260",
+          "title": "[Perf] model_executor: Skip aliasing copies in CudaGraphBufferRegistry.fill_from",
+          "merged_at": "2026-12-08T22:38:18Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/49563",
+          "title": "[Perf] [AMD] dsv4: Decoder tail graphs and any-context breakable prefill graph for V4.1 on HIP",
+          "merged_at": "2026-12-08T07:40:39Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/52770",
+          "title": "[Perf] [AMD] dsv41: Scheduler-side engram row staging on HIP",
+          "merged_at": "2026-12-08T06:54:40Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/52916",
+          "title": "[Fix] lora: [sglang-miles] Give routed experts their own target modules",
+          "merged_at": "2026-12-04T03:44:42Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/53023",
+          "title": "[Perf] [AMD] dsv41: Faster prefill small kernels (SwiGLU MXFP8, indexer top-k, MXFP8 quant)",
+          "merged_at": "2026-12-08T06:58:24Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/50710",
+          "title": "[Fix] eplb: Preserve E8M0 scales during expert migration",
+          "merged_at": "2026-12-04T03:43:11Z"
+        }
+      ]
+    },
+    {
+      "source_group": "pr2",
+      "method": "GitHub merged PR 全窗口定向检索；返回上限30或50，非穷尽",
+      "window": "2026-12-04T00:00:00Z/2026-12-11T00:00:00Z",
+      "result": "候选按实际merged_at再次筛选",
+      "sources": [
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23210",
+          "title": "[None][fix] Acquire at cluster scope on the DSMEM mailbox waits of the Kimi K3.1 Rubin router and push GEMMs",
+          "merged_at": "2026-12-07T17:03:39Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23611",
+          "title": "[None][perf] Kimi K3.1: key-sharded decode Top-K on the general Helix path",
+          "merged_at": "2026-12-09T04:23:38Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23211",
+          "title": "[None][fix] Acquire and release at cluster scope on the scheduler slot of the MXFP8 fused FC1+FC2 Rubin kernel",
+          "merged_at": "2026-12-07T17:03:39Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23606",
+          "title": "[None][infra] Switch trt-test-db PyPI index to artifactory.nvidia.com (cherry-pick #23526)",
+          "merged_at": "2026-12-08T18:28:36Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23209",
+          "title": "[None][fix] Order all math warps' TMEM loads before the dealloc in the Kimi K3.1 Rubin paged MQA-logits kernel",
+          "merged_at": "2026-12-07T17:03:39Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23476",
+          "title": "[None][feat] Add Qwen4-35B-A3B model support and RTX PRO 6000 recipes",
+          "merged_at": "2026-12-09T08:03:39Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23356",
+          "title": "[None][doc] Point the MiniMax-H3 on Rubin recipe at the current release container",
+          "merged_at": "2026-12-04T03:57:03Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23243",
+          "title": "[None][perf] Make Kimi K3.1 large-bucket MegaMoE tactics opt-in",
+          "merged_at": "2026-12-04T06:03:42Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23375",
+          "title": "[https://nvbugs/7088440][test] Fix SM107 startup timeout for the DeepSeek-V3-Lite FP8 NIXL disagg test",
+          "merged_at": "2026-12-07T07:23:40Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23693",
+          "title": "[None][doc] Update MoE Perf Dashboard data to 1.4.0rc6",
+          "merged_at": "2026-12-10T03:05:40Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23368",
+          "title": "[https://nvbugs/7191600][fix] Fix TRTLLM-Gen MoE dummy routing bias collapse and seed per bucket",
+          "merged_at": "2026-12-07T16:33:40Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23153",
+          "title": "[None][chore] Use CuTe DSL class names for dense GEMM profiler symbols",
+          "merged_at": "2026-12-04T05:23:45Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23644",
+          "title": "[https://nvbugs/7180233][test] Skip Qwen3.8 FP8 PLE offload test on Rubin drivers older than R620 and unwaive it",
+          "merged_at": "2026-12-10T22:17:40Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/22512",
+          "title": "[None][feat] Kimi K3 NVFP4 on Rubin (SM107): ultra-low-latency Helix16 modeling_v2 target",
+          "merged_at": "2026-12-09T07:13:41Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/22923",
+          "title": "[TRTLLM-13060][feat] Enable trtllm-gen JIT disk cache",
+          "merged_at": "2026-12-04T07:23:40Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/22970",
+          "title": "[None][feat] BREAKING: Configure DeCo-Attention compensation channels and sampling in VisualGen",
+          "merged_at": "2026-12-08T14:33:29Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23438",
+          "title": "[https://nvbugs/7192277][fix] Pin MTP acceptance in the GB300 Qwen3.8-Flash-Next perf-sanity case",
+          "merged_at": "2026-12-07T06:33:15Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23637",
+          "title": "[None][test] Add VR200 Kimi K3 NVFP4 AgentX Pareto disaggregated perf recipes",
+          "merged_at": "2026-12-10T02:03:38Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23434",
+          "title": "[None][test] Enable Amazon Ergo NVFP4 routed experts in bench_moe",
+          "merged_at": "2026-12-07T05:53:38Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23430",
+          "title": "[None][perf] Kimi K3.1: optional load-time FP8 conversion of the MLA decode projections",
+          "merged_at": "2026-12-05T23:41:36Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23295",
+          "title": "[None][doc] Update MoE Perf Dashboard data to 1.4.0rc5",
+          "merged_at": "2026-12-04T09:13:42Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23425",
+          "title": "[None][fix] Kimi K3.1: seed transferred KDA replay slots a bounded number of bytes at a time",
+          "merged_at": "2026-12-05T22:56:23Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23322",
+          "title": "[None][test] Prune redundant GEMM/linear tests and fix assertions under kernels/parallel",
+          "merged_at": "2026-12-07T04:13:39Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23553",
+          "title": "[https://nvbugs/7191647][fix] Add opt-in plain TMA scale-factor transport for large SM107 MegaMoE generation-phase workloads",
+          "merged_at": "2026-12-10T22:01:39Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23152",
+          "title": "[None][feat] Layer-wise benchmark engine backend for modeling_v2 targets",
+          "merged_at": "2026-12-08T01:53:39Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23309",
+          "title": "[None][test] Replace Kimi K3 SM107 GSM8K entries with VR200 8k1k QA perf configs",
+          "merged_at": "2026-12-04T09:13:42Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/22516",
+          "title": "[https://nvbugs/7088440][test] Separate disagg weight loading and execution timeouts",
+          "merged_at": "2026-12-04T09:13:43Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23426",
+          "title": "[None][perf] Kimi K3.1: optional pushed o_proj all-reduce for FP8 projections and at attn_res block borders",
+          "merged_at": "2026-12-05T23:28:10Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23033",
+          "title": "[None][test] Optimize update_weights CI test time",
+          "merged_at": "2026-12-04T10:33:43Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23013",
+          "title": "[TRTLLM-18291][refactor] Retire MiniMax-H3 Modeling V1 and run DeCo-Attention on V2",
+          "merged_at": "2026-12-05T04:43:38Z"
+        }
+      ]
+    },
+    {
+      "source_group": "pr3",
+      "method": "GitHub merged PR 全窗口定向检索；返回上限30或50，非穷尽",
+      "window": "2026-12-04T00:00:00Z/2026-12-11T00:00:00Z",
+      "result": "候选按实际merged_at再次筛选",
+      "sources": [
+        {
+          "url": "https://github.com/NVIDIA/TransformerEngine/pull/3869",
+          "title": "[PyTorch] Multi-tensor NVFP4 2D master-weight cast",
+          "merged_at": "2026-12-05T18:10:30Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Megatron-LM/pull/10043",
+          "title": "refactor(training): migrate mixed-precision and communication-overlap convenience configs",
+          "merged_at": "2026-12-05T04:09:30Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Megatron-LM/pull/10057",
+          "title": "Export the ModelOpt post-training examples through Megatron-Bridge",
+          "merged_at": "2026-12-04T21:25:12Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Megatron-LM/pull/9957",
+          "title": "[GTP] Route BF16 and nested checkpoint replay through the recompute prefetch chain",
+          "merged_at": "2026-12-05T05:45:50Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Megatron-LM/pull/9900",
+          "title": "Expose option to suppress first microbatch detection",
+          "merged_at": "2026-12-04T21:24:57Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Megatron-LM/pull/9418",
+          "title": "Add stochastic rounding for main params copy to BF16 model params",
+          "merged_at": "2026-12-09T03:05:52Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Megatron-LM/pull/9689",
+          "title": "Fixed-shape, sync-free MTP commit pass on graphed decode-only steps",
+          "merged_at": "2026-12-05T07:50:57Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Megatron-LM/pull/9899",
+          "title": "Port Bridge Inkling 2 conversion into MLM",
+          "merged_at": "2026-12-04T07:04:46Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TransformerEngine/pull/3809",
+          "title": "CuTeDSL NVFP4 1D quantize kernels",
+          "merged_at": "2026-12-10T18:25:24Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Megatron-LM/pull/6992",
+          "title": "fix: capture separate validation cuda graph for partial cg",
+          "merged_at": "2026-12-09T22:44:33Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Megatron-LM/pull/9998",
+          "title": "Port Bridge MiniCPM-o 4.5 and Qwen3 conversion into MLM",
+          "merged_at": "2026-12-04T21:25:40Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Megatron-LM/pull/10151",
+          "title": "Port Bridge GLM-5 conversion into MLM",
+          "merged_at": "2026-12-05T02:04:23Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Megatron-LM/pull/9995",
+          "title": "Port Bridge Muse Glimmer and Muse Spark Open conversion into MLM",
+          "merged_at": "2026-12-04T07:04:57Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Megatron-LM/pull/10192",
+          "title": "[Bridge] Add Inkling 2 Mini with native HybridStack execution",
+          "merged_at": "2026-12-10T06:45:41Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Megatron-LM/pull/9885",
+          "title": "Verification batch — live (from 2026-11-30)",
+          "merged_at": "2026-12-06T00:07:23Z"
+        }
+      ]
+    },
+    {
+      "source_group": "pr4",
+      "method": "GitHub merged PR 全窗口定向检索；返回上限30或50，非穷尽",
+      "window": "2026-12-04T00:00:00Z/2026-12-11T00:00:00Z",
+      "result": "候选按实际merged_at再次筛选",
+      "sources": [
+        {
+          "url": "https://github.com/radixark/miles/pull/4825",
+          "title": "feat(lora): native shared-outer routed-expert LoRA for DeepSeek-V4.1",
+          "merged_at": "2026-12-04T06:45:07Z"
+        },
+        {
+          "url": "https://github.com/radixark/miles/pull/5163",
+          "title": "ci(k8s): home five megatron 8-GPU tests on the Kubernetes stage",
+          "merged_at": "2026-12-05T16:56:40Z"
+        }
+      ]
+    },
+    {
+      "source_group": "extra0",
+      "method": "GitHub merged PR 全窗口定向检索；返回上限30或50，非穷尽",
+      "window": "2026-12-04T00:00:00Z/2026-12-11T00:00:00Z",
+      "result": "候选按实际merged_at再次筛选",
+      "sources": [
+        {
+          "url": "https://github.com/vllm-project/llm-compressor/pull/3649",
+          "title": "Temporarily skip Meta (Llama) model trace tests",
+          "merged_at": "2026-12-10T18:15:04Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/llm-compressor/pull/3648",
+          "title": "Allow maintainers to force-pass the human review check with a label",
+          "merged_at": "2026-12-10T20:24:20Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/llm-compressor/pull/3645",
+          "title": "Test Buildkite fork pull request gating",
+          "merged_at": "2026-12-10T00:13:24Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Model-Optimizer/pull/3808",
+          "title": "Keep load_multimodal_components and the deprecated sidecar copy from reading files outside the checkpoint",
+          "merged_at": "2026-12-09T22:27:18Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Model-Optimizer/pull/3805",
+          "title": "Keep functional GGML HF metadata in per-layer runtime format",
+          "merged_at": "2026-12-09T22:09:03Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Model-Optimizer/pull/3804",
+          "title": "Remove the deprecated Megatron importer import_mcore_gpt_from_hf",
+          "merged_at": "2026-12-09T20:17:22Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Model-Optimizer/pull/3803",
+          "title": "Warn when exporting MoE experts quantized in more than one format",
+          "merged_at": "2026-12-10T19:13:41Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Model-Optimizer/pull/3802",
+          "title": "Refuse calibrated quantizer state a Megatron checkpoint wouldn't save",
+          "merged_at": "2026-12-09T18:46:05Z"
+        },
+        {
+          "url": "https://github.com/deepspeedai/DeepSpeed/pull/9265",
+          "title": "Preserve rank-local frozen AutoEP experts when restoring checkpoints",
+          "merged_at": "2026-12-10T11:04:27Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Model-Optimizer/pull/3800",
+          "title": "Suggestion for #3575: move the DSV4 MTP adapter into the model library",
+          "merged_at": "2026-12-10T12:54:12Z"
+        },
+        {
+          "url": "https://github.com/deepspeedai/DeepSpeed/pull/9264",
+          "title": "test(klxpu): update the KLX XPU CI runner workflow ",
+          "merged_at": "2026-12-09T11:11:32Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Model-Optimizer/pull/3799",
+          "title": "[NVBug 7221487] Update torch and transformers versions in Windows exa…",
+          "merged_at": "2026-12-10T19:03:53Z"
+        },
+        {
+          "url": "https://github.com/intel/auto-round/pull/2756",
+          "title": "Fix cancellation issue in nightly test pipelines",
+          "merged_at": "2026-12-09T08:38:00Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Model-Optimizer/pull/3798",
+          "title": "[NVBug 7221080] Commit extensible KV-cache blocks during vLLM fakequant calibration",
+          "merged_at": "2026-12-09T04:25:28Z"
+        },
+        {
+          "url": "https://github.com/intel/auto-round/pull/2755",
+          "title": "Update XPU tests to ensure device consistency and coverage",
+          "merged_at": "2026-12-10T07:02:54Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Model-Optimizer/pull/3796",
+          "title": "Add an opt-in q_fp8_cast unit that casts the attention query to FP8",
+          "merged_at": "2026-12-10T21:05:46Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Model-Optimizer/pull/3795",
+          "title": "Add PRQ weight fake quantization backend",
+          "merged_at": "2026-12-09T22:23:28Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Model-Optimizer/pull/3791",
+          "title": "Add stable Megatron-LM checkpoint hooks for ModelOpt state",
+          "merged_at": "2026-12-09T15:54:01Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/llm-compressor/pull/3635",
+          "title": "Add core maintainers to all CODEOWNERS rules",
+          "merged_at": "2026-12-08T22:11:47Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/llm-compressor/pull/3634",
+          "title": "Add AGENTS.md and agentic contributions policy",
+          "merged_at": "2026-12-09T21:35:31Z"
+        },
+        {
+          "url": "https://github.com/deepspeedai/DeepSpeed/pull/9256",
+          "title": "docs: sync Chinese README with the English one",
+          "merged_at": "2026-12-08T15:24:27Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Model-Optimizer/pull/3787",
+          "title": "Add a held-out eval split for sparse-policy external draft training",
+          "merged_at": "2026-12-10T16:45:07Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Model-Optimizer/pull/3785",
+          "title": "Block on CodeRabbit Major and Critical findings only",
+          "merged_at": "2026-12-08T11:53:16Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Model-Optimizer/pull/3784",
+          "title": "Deprecate modelopt.torch.opt.plugins.mcore_dist_checkpointing with a FutureWarning",
+          "merged_at": "2026-12-08T09:08:38Z"
+        },
+        {
+          "url": "https://github.com/intel/auto-round/pull/2753",
+          "title": "fix: skip calibration for fixed Hadamard with plain RTN",
+          "merged_at": "2026-12-10T07:37:24Z"
+        },
+        {
+          "url": "https://github.com/deepspeedai/DeepSpeed/pull/9254",
+          "title": "test(autoep): fix rows_per_expert in test_autoep ",
+          "merged_at": "2026-12-08T16:01:32Z"
+        },
+        {
+          "url": "https://github.com/intel/auto-round/pull/2750",
+          "title": "chore(ci): update CUDA 13.0 runpod agent image to autoroundbot",
+          "merged_at": "2026-12-08T07:58:16Z"
+        },
+        {
+          "url": "https://github.com/deepspeedai/DeepSpeed/pull/9252",
+          "title": "fix(reflow): judge the Reflow host kernels by the host ISA",
+          "merged_at": "2026-12-08T15:24:27Z"
+        },
+        {
+          "url": "https://github.com/deepspeedai/DeepSpeed/pull/9251",
+          "title": "Keep nv-pre-compile-ops within the runner's memory",
+          "merged_at": "2026-12-08T07:58:07Z"
+        },
+        {
+          "url": "https://github.com/deepspeedai/DeepSpeed/pull/9249",
+          "title": "Fix triton_flash_attn boundary checks for non-multiple N_CTX",
+          "merged_at": "2026-12-08T20:51:45Z"
+        },
+        {
+          "url": "https://github.com/intel/auto-round/pull/2749",
+          "title": "fix(ci): restore workspace ownership after HPU UT/perf containers",
+          "merged_at": "2026-12-08T06:32:27Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/llm-compressor/pull/3630",
+          "title": "Cleanup Refactor Files, Add Documentation",
+          "merged_at": "2026-12-09T17:11:25Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Model-Optimizer/pull/3779",
+          "title": "[NVBug 7198807] Fix INT4 exporter DequantizeLinear axis for Gemm(transB=1) weights",
+          "merged_at": "2026-12-07T22:42:56Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/llm-compressor/pull/3629",
+          "title": "[Bugfix] Save with original `generation_config.json` and processor files as base model",
+          "merged_at": "2026-12-10T14:34:17Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Model-Optimizer/pull/3778",
+          "title": "[NVBug 7141993] Calibrate native FP8 linears on their scaled weights and refuse GPTQ/imatrix on them",
+          "merged_at": "2026-12-08T06:08:15Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Model-Optimizer/pull/3776",
+          "title": "[Cherry-pick] PRs #3758 #3715 #3561 #3779 #3146 #3778 #3549 #3550",
+          "merged_at": "2026-12-08T22:55:35Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Model-Optimizer/pull/3774",
+          "title": "Warn when the Megatron-Bridge export example falls back to the deprecated exporter",
+          "merged_at": "2026-12-09T01:44:49Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Model-Optimizer/pull/3773",
+          "title": "Validate streaming spec-dec runs end to end; serve the target alone in the smoke test",
+          "merged_at": "2026-12-07T23:46:03Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Model-Optimizer/pull/3772",
+          "title": "Place gated linear_fc1 2D-block quantizer state like the weight's gate and up rows",
+          "merged_at": "2026-12-07T22:36:55Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Model-Optimizer/pull/3770",
+          "title": "Shard sequential experts' quantizer state with the expert TP group",
+          "merged_at": "2026-12-07T20:38:09Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Model-Optimizer/pull/3763",
+          "title": "Check grouped experts' block amax size before the restore dry run",
+          "merged_at": "2026-12-07T18:16:24Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Model-Optimizer/pull/3762",
+          "title": "Fix TE LayerNormLinear backward ignoring pre-quant scale / rotation",
+          "merged_at": "2026-12-07T21:25:38Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Model-Optimizer/pull/3758",
+          "title": "[NVBug 7147847] Pass vllm_config to vLLM _reserved_block_count during fakequant calibration",
+          "merged_at": "2026-12-07T05:12:42Z"
+        },
+        {
+          "url": "https://github.com/intel/auto-round/pull/2745",
+          "title": "perf: freeze gc during block loop and walk /proc for child RSS",
+          "merged_at": "2026-12-10T03:38:03Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Model-Optimizer/pull/3753",
+          "title": "Calibrate Transformer Engine fused-norm linears on their GEMM input",
+          "merged_at": "2026-12-07T11:50:22Z"
+        },
+        {
+          "url": "https://github.com/deepspeedai/DeepSpeed/pull/9238",
+          "title": "fix(segki): refresh _ki_q_norm_w and _ki_k_norm_w in segki_refresh (#9237)",
+          "merged_at": "2026-12-08T16:37:45Z"
+        },
+        {
+          "url": "https://github.com/deepspeedai/DeepSpeed/pull/9231",
+          "title": "Scope torch_autocast state per engine instead of process-wide globals (#9219)",
+          "merged_at": "2026-12-10T02:26:12Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/llm-compressor/pull/3612",
+          "title": "[Bugfix] Share NVFP4 global scales across Bailing MoE V3 q/k/v/b_proj",
+          "merged_at": "2026-12-05T15:38:44Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Model-Optimizer/pull/3738",
+          "title": "feat(speculative): train DFlash drafts at a width other than the target's",
+          "merged_at": "2026-12-09T20:48:57Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Model-Optimizer/pull/3736",
+          "title": "[3/4] Share main-model HF export configuration and checks",
+          "merged_at": "2026-12-09T07:51:32Z"
+        }
+      ]
+    },
+    {
+      "source_group": "extra1",
+      "method": "GitHub merged PR 全窗口定向检索；返回上限30或50，非穷尽",
+      "window": "2026-12-04T00:00:00Z/2026-12-11T00:00:00Z",
+      "result": "候选按实际merged_at再次筛选",
+      "sources": [
+        {
+          "url": "https://github.com/triton-lang/triton/pull/13146",
+          "title": "[Gluon][Rubin] Infer TMA validity format from descriptor dtype",
+          "merged_at": "2026-12-08T00:07:38Z"
+        },
+        {
+          "url": "https://github.com/flashinfer-ai/flashinfer/pull/10671",
+          "title": "fix(quantization): guard active CUDA device and per-device SM count in quantization thops",
+          "merged_at": "2026-12-10T14:22:50Z"
+        },
+        {
+          "url": "https://github.com/flashinfer-ai/flashinfer/pull/10552",
+          "title": "fix(quantization): scope FP4/MXFP8 warp-shuffle masks to the SF lane group",
+          "merged_at": "2026-12-09T01:19:25Z"
+        },
+        {
+          "url": "https://github.com/flashinfer-ai/flashinfer/pull/10151",
+          "title": "test(quantization): restore the default device after fp4 quantize tests",
+          "merged_at": "2026-12-04T01:03:46Z"
+        },
+        {
+          "url": "https://github.com/triton-lang/triton/pull/13072",
+          "title": "[AMD][NFC] Clean up the FpToFpOp lowering",
+          "merged_at": "2026-12-09T15:57:47Z"
+        },
+        {
+          "url": "https://github.com/flashinfer-ai/flashinfer/pull/10125",
+          "title": "feat(gemm): fuse bias, tanh-GELU, and NVFP4 output quantization on SM12x",
+          "merged_at": "2026-12-10T21:54:43Z"
+        },
+        {
+          "url": "https://github.com/flashinfer-ai/flashinfer/pull/10532",
+          "title": "test(moe): finalize CUPTI between profiler sessions on CUDA 12 in the fp4 graph-capture test",
+          "merged_at": "2026-12-10T18:26:03Z"
+        },
+        {
+          "url": "https://github.com/flashinfer-ai/flashinfer/pull/10522",
+          "title": "test: release captured MoE graphs between profiling cases",
+          "merged_at": "2026-12-10T16:29:37Z"
+        },
+        {
+          "url": "https://github.com/flashinfer-ai/flashinfer/pull/10494",
+          "title": "test: fit Prims-TS relay workloads within register limits",
+          "merged_at": "2026-12-07T21:54:25Z"
+        },
+        {
+          "url": "https://github.com/flashinfer-ai/flashinfer/pull/10266",
+          "title": "feat(batch_invariant): load pre-quantized experts into the fp8 per-tensor and fp4 MoE backends (`prepare_quantized_weights`)",
+          "merged_at": "2026-12-08T13:18:34Z"
+        },
+        {
+          "url": "https://github.com/flashinfer-ai/flashinfer/pull/10568",
+          "title": "fix(prims-ts): MoE launch builders refuse strided per-expert output scales (each expert read a neighbour's scale)",
+          "merged_at": "2026-12-10T21:56:47Z"
+        },
+        {
+          "url": "https://github.com/flashinfer-ai/flashinfer/pull/10096",
+          "title": "fix(moe): work around cutlass-dsl errors",
+          "merged_at": "2026-12-08T13:09:27Z"
+        },
+        {
+          "url": "https://github.com/flashinfer-ai/flashinfer/pull/10389",
+          "title": "docs: fix release-v0.7.7 doc check regressions",
+          "merged_at": "2026-12-04T21:10:36Z"
+        },
+        {
+          "url": "https://github.com/flashinfer-ai/flashinfer/pull/10373",
+          "title": "perf(moe): widen pre-quantized NVFP4 CUTLASS MoE row expansion",
+          "merged_at": "2026-12-04T19:30:41Z"
+        },
+        {
+          "url": "https://github.com/flashinfer-ai/flashinfer/pull/10410",
+          "title": "perf(batch_invariant): cut the host time and the compile count of the batch-invariant MoE backends (bit-identical)",
+          "merged_at": "2026-12-09T19:35:11Z"
+        },
+        {
+          "url": "https://github.com/triton-lang/triton/pull/12814",
+          "title": "[AMD][NFC] Table-driven FpToFpOp lowering",
+          "merged_at": "2026-12-07T14:19:42Z"
+        },
+        {
+          "url": "https://github.com/flashinfer-ai/flashinfer/pull/10311",
+          "title": "chore: bump CUTLASS to v4.9.0",
+          "merged_at": "2026-12-08T01:00:25Z"
+        },
+        {
+          "url": "https://github.com/flashinfer-ai/flashinfer/pull/6605",
+          "title": "feat(prims_ts): one enable_pdl flag for every PrimTS kernel, with PDL ordering fixes in the dense and MoE GEMMs",
+          "merged_at": "2026-12-07T23:28:23Z"
+        },
+        {
+          "url": "https://github.com/flashinfer-ai/flashinfer/pull/10588",
+          "title": "bump version to 0.7.8",
+          "merged_at": "2026-12-09T01:37:55Z"
+        },
+        {
+          "url": "https://github.com/flashinfer-ai/flashinfer/pull/9517",
+          "title": "perf(gemm): CuTe-DSL disk cache for SM107, SM120 and warp split-K mm_mxfp8 runners",
+          "merged_at": "2026-12-10T22:46:14Z"
+        },
+        {
+          "url": "https://github.com/flashinfer-ai/flashinfer/pull/9752",
+          "title": "fix(moe): TRTLLM MoE fix persistent DS FP8 races and enable SiTU LoRA",
+          "merged_at": "2026-12-04T03:00:11Z"
+        },
+        {
+          "url": "https://github.com/flashinfer-ai/flashinfer/pull/10443",
+          "title": "fix(tests): use an aligned NVFP4 width in the MoE DA cache test",
+          "merged_at": "2026-12-09T19:01:27Z"
+        },
+        {
+          "url": "https://github.com/flashinfer-ai/flashinfer/pull/10367",
+          "title": "perf(moe_ep): SM120 nosync MegaMoE W4A4 (MXFP4/NVFP4) and W4A8 GIN/ring optimizations",
+          "merged_at": "2026-12-08T04:01:51Z"
+        },
+        {
+          "url": "https://github.com/flashinfer-ai/flashinfer/pull/10458",
+          "title": "perf(moe): optimize Blackwell Swap-AB CuTe DSL MoE",
+          "merged_at": "2026-12-10T23:14:09Z"
+        },
+        {
+          "url": "https://github.com/flashinfer-ai/flashinfer/pull/10505",
+          "title": "fix(autotuner): keep the shared profiling graph pool referenced",
+          "merged_at": "2026-12-08T20:24:49Z"
+        },
+        {
+          "url": "https://github.com/flashinfer-ai/flashinfer/pull/10414",
+          "title": "perf(moe): add cooperative block kernel for small-batch large-expert trtllm-gen routing",
+          "merged_at": "2026-12-08T00:55:45Z"
+        },
+        {
+          "url": "https://github.com/flashinfer-ai/flashinfer/pull/10066",
+          "title": "fix: avoid initializing CUDA at import time (continues #4901)",
+          "merged_at": "2026-12-04T22:27:33Z"
+        },
+        {
+          "url": "https://github.com/flashinfer-ai/flashinfer/pull/10554",
+          "title": "[experimental] b12x: PRQ seed-compressed weights for dense GEMM and fused MoE (SM12x)",
+          "merged_at": "2026-12-10T03:55:48Z"
+        },
+        {
+          "url": "https://github.com/flashinfer-ai/flashinfer/pull/10124",
+          "title": "perf(moe_ep): SM90 MXFP4/NVFP4 decode forms, 8-rank defaults, direct output and N8 tile",
+          "merged_at": "2026-12-07T01:56:39Z"
+        },
+        {
+          "url": "https://github.com/flashinfer-ai/flashinfer/pull/10174",
+          "title": "Add a two-wave Stream-K schedule to the SM120 FP8 groupwise GEMM's 64-wide swap-AB tile",
+          "merged_at": "2026-12-10T21:55:09Z"
+        },
+        {
+          "url": "https://github.com/triton-lang/triton/pull/11085",
+          "title": "[Rubin][Gluon] Add TMA validity checking support",
+          "merged_at": "2026-12-05T01:48:03Z"
+        },
+        {
+          "url": "https://github.com/flashinfer-ai/flashinfer/pull/7620",
+          "title": "bench(attention): cover attention, MLA and sparse attention APIs",
+          "merged_at": "2026-12-08T23:10:27Z"
+        },
+        {
+          "url": "https://github.com/flashinfer-ai/flashinfer/pull/10338",
+          "title": "feat(moe): allow do_finalize=false on MXFP8 DA MoE bodies",
+          "merged_at": "2026-12-04T04:55:28Z"
+        },
+        {
+          "url": "https://github.com/flashinfer-ai/flashinfer/pull/10155",
+          "title": "refactor(moe_ep): share MegaMoE staging helpers",
+          "merged_at": "2026-12-06T10:34:54Z"
+        },
+        {
+          "url": "https://github.com/flashinfer-ai/flashinfer/pull/9684",
+          "title": "feat(gemm): SM107 persistent split-K BF16 GEMM for mm_bf16(backend=\"cute-dsl\") at M > 32",
+          "merged_at": "2026-12-10T21:55:49Z"
+        },
+        {
+          "url": "https://github.com/flashinfer-ai/flashinfer/pull/10362",
+          "title": "perf(prims-ts): add direct prims NVFP4 QToken-KvBlock-Sparse kernels",
+          "merged_at": "2026-12-07T03:35:06Z"
+        },
+        {
+          "url": "https://github.com/flashinfer-ai/flashinfer/pull/9578",
+          "title": "norm: SM90 serve-shape RMSNorm behind rmsnorm's \"specialized\" backend",
+          "merged_at": "2026-12-05T03:06:47Z"
+        },
+        {
+          "url": "https://github.com/flashinfer-ai/flashinfer/pull/9616",
+          "title": " perf(fused_moe): Add SM103 FP8 block-scale MoE prefill",
+          "merged_at": "2026-12-07T18:54:14Z"
+        },
+        {
+          "url": "https://github.com/flashinfer-ai/flashinfer/pull/10415",
+          "title": "feat(moe_ep): ReLU² FC1 and unreduced per-route output for SM90 MXFP4 MegaMoE",
+          "merged_at": "2026-12-10T19:48:08Z"
+        },
+        {
+          "url": "https://github.com/flashinfer-ai/flashinfer/pull/10108",
+          "title": "perf(moe): optimize Blackwell W4A16 split CuTe DSL MoE and MegaMoE",
+          "merged_at": "2026-12-06T11:47:26Z"
+        },
+        {
+          "url": "https://github.com/flashinfer-ai/flashinfer/pull/10245",
+          "title": "ci: run GPU tests using declared resource requirements",
+          "merged_at": "2026-12-08T15:59:09Z"
+        },
+        {
+          "url": "https://github.com/flashinfer-ai/flashinfer/pull/9582",
+          "title": "feat(mla): SM90 all-fp8 paged MLA decode fast-path on the batch-MLA route",
+          "merged_at": "2026-12-04T01:16:00Z"
+        },
+        {
+          "url": "https://github.com/flashinfer-ai/flashinfer/pull/10484",
+          "title": "feat(cake_deco_fp8_attention): add FP8 DeCo-Attention backend for SM90/SM100/SM103/SM107",
+          "merged_at": "2026-12-08T18:53:42Z"
+        }
+      ]
+    },
+    {
+      "source_group": "extra2",
+      "method": "GitHub merged PR 全窗口定向检索；返回上限30或50，非穷尽",
+      "window": "2026-12-04T00:00:00Z/2026-12-11T00:00:00Z",
+      "result": "候选按实际merged_at再次筛选",
+      "sources": [
+        {
+          "url": "https://github.com/uxlfoundation/oneDNN/pull/6736",
+          "title": "xe: gemm: cri: tune bf16, fp8, fp8_blk128, mxfp4, and mxfp8 LUT",
+          "merged_at": "2026-12-09T21:11:34Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm-ascend/pull/24572",
+          "title": "[Bugfix] Normalize weight loading for FP8 and MXFP8",
+          "merged_at": "2026-12-05T07:56:53Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm-ascend/pull/24717",
+          "title": "[BugFix][Model] Fix Qwen4 resident FP8 PLE lookup on Ascend 950DT",
+          "merged_at": "2026-12-10T01:13:21Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm-ascend/pull/24710",
+          "title": "[Cherry-pick][releases/v0.34.0][Bugfix] Normalize weight loading for FP8 and MXFP8 (from #24572)",
+          "merged_at": "2026-12-05T08:03:43Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm-ascend/pull/24653",
+          "title": "[BugFix][CI] Fix A5 MLA graph replay tests on vLLM main",
+          "merged_at": "2026-12-04T12:51:05Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm-ascend/pull/24013",
+          "title": "[BugFix][Quantization] Use replace_parameter and refill_derived in process_weights_after_loading",
+          "merged_at": "2026-12-07T06:25:02Z"
+        },
+        {
+          "url": "https://github.com/uxlfoundation/oneDNN/pull/6731",
+          "title": "[backport] cpu: x64: brgemm: fix f8_e4m3 select post-op register clobber",
+          "merged_at": "2026-12-10T21:21:04Z"
+        },
+        {
+          "url": "https://github.com/uxlfoundation/oneDNN/pull/6714",
+          "title": "[Backport] cpu: x64: brgemm: fix f8_e4m3 select post-op register clobber",
+          "merged_at": "2026-12-10T21:20:35Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm-ascend/pull/24696",
+          "title": "[Doc][v0.34.0] Backport deployment and feature guide updates",
+          "merged_at": "2026-12-07T14:37:37Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm-ascend/pull/24151",
+          "title": "[Feature] Bundle November DeepGEMM-Ascend and add BF16 MegaMHC",
+          "merged_at": "2026-12-07T16:02:40Z"
+        },
+        {
+          "url": "https://github.com/uxlfoundation/oneDNN/pull/6746",
+          "title": "benchdnn: conv: skip unsupported CPU cases with FP4 source and weights",
+          "merged_at": "2026-12-10T12:19:17Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm-ascend/pull/24606",
+          "title": "[Feature] Add cross-DP HBM Engram for DeepSeek V4.1 on Ascend 950",
+          "merged_at": "2026-12-10T01:39:20Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm-ascend/pull/24148",
+          "title": "[Feature] Integrate November DeepGEMM MegaMoE and MegaGate on Ascend 950",
+          "merged_at": "2026-12-10T08:26:36Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm-ascend/pull/24210",
+          "title": "[Feature] Use MLA PrologV3 for sharded PCP decode and keep prefill native",
+          "merged_at": "2026-12-10T07:06:07Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm-ascend/pull/23870",
+          "title": "[BugFix][Model] Fix DeepSeek-V4.1 dummy weight loading with Engram offload",
+          "merged_at": "2026-12-04T03:06:12Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm-ascend/pull/24738",
+          "title": "[BugFix][Cherry-pick] Align Ascend distributed custom ops with graph semantics",
+          "merged_at": "2026-12-05T12:15:53Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm-ascend/pull/24929",
+          "title": "[Doc][v0.34.0] Update MiniMax-M3 deployment examples to use DSpark",
+          "merged_at": "2026-12-08T01:50:33Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm-ascend/pull/24928",
+          "title": "[Doc][Misc] Update MiniMax-M3 deployment examples to use DSpark",
+          "merged_at": "2026-12-08T03:38:28Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm-ascend/pull/24759",
+          "title": "[Misc][v0.34.0] Upgrade PyTorch to 2.13 and TorchNPU to 2.13.0.post1",
+          "merged_at": "2026-12-05T13:38:31Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm-ascend/pull/24261",
+          "title": "[Performance][Worker] Avoid staging disjoint KV page copies",
+          "merged_at": "2026-12-04T09:20:48Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm-ascend/pull/23557",
+          "title": "[BugFix] Align Ascend custom op schemas with graph semantics",
+          "merged_at": "2026-12-04T09:18:07Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm-ascend/pull/23751",
+          "title": "[Performance][HiSparse] Coalesce contiguous MLA Host KV reads",
+          "merged_at": "2026-12-04T10:24:24Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm-ascend/pull/23440",
+          "title": "[BugFix] Build Qwen3.5 MoE shared_expert_gate with the block quant config",
+          "merged_at": "2026-12-06T13:10:07Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm-ascend/pull/25125",
+          "title": "[Performance][Attention] Overlap PCP indexer gathers with query projection",
+          "merged_at": "2026-12-10T01:08:02Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm-ascend/pull/24599",
+          "title": "[Feature] Add DeepSeek V4.1 FlashMLA on Ascend 950",
+          "merged_at": "2026-12-09T17:45:45Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm-ascend/pull/25142",
+          "title": "[Feature] Fuse Q/K RMSNorm and RoPE explicitly in Qwen3 attention",
+          "merged_at": "2026-12-09T07:08:58Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm-ascend/pull/23865",
+          "title": "[Performance][Memory][Attention] Reduce GLM-5.3-Flash KPool TP row-shard workspace from O(tp*N) to O(N) (-87.5% at TP8)",
+          "merged_at": "2026-12-10T04:40:18Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm-ascend/pull/23665",
+          "title": "[Refactor][KV Cache] Make hybrid model cache planners self-sufficient and pure",
+          "merged_at": "2026-12-07T06:31:34Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm-ascend/pull/21572",
+          "title": "[Refactor][KV Cache] Centralize shared-tuple cache planning",
+          "merged_at": "2026-12-04T10:27:13Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm-ascend/pull/24588",
+          "title": "[BugFix] Submit DeepSeek V4 DSA waits from the capture stream",
+          "merged_at": "2026-12-05T09:05:47Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm-ascend/pull/23637",
+          "title": "[BugFix][Op] Skip the reserved null block in compressor_metadata",
+          "merged_at": "2026-12-05T03:04:00Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm-ascend/pull/24381",
+          "title": "[Feature][Qwen4Exp] Support A5 MXFP8 C8 and reserve INT8 interfaces for A2/A3",
+          "merged_at": "2026-12-10T01:31:33Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm-ascend/pull/24656",
+          "title": "[Ops][Feature] Add Ascend overlay for Qwen/Qwen4-35B-A3B",
+          "merged_at": "2026-12-05T07:29:44Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm-ascend/pull/25171",
+          "title": "[Performance][PCP] Keep MXFP8 O-projection weights in ND",
+          "merged_at": "2026-12-10T11:22:05Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm-ascend/pull/22602",
+          "title": "[Refactor][Model] Retire MiniMax-M3 K2Q custom operators",
+          "merged_at": "2026-12-10T11:19:28Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm-ascend/pull/21246",
+          "title": "[Feature][Engram] Shard shared host tables across A2/A3/A5 owners",
+          "merged_at": "2026-12-05T03:09:36Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm-ascend/pull/22756",
+          "title": "[Feature][Ops] Add A5 grouped matmul SwiGLU OAI MX quantization",
+          "merged_at": "2026-12-07T08:28:50Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm-ascend/pull/23488",
+          "title": "[Refactor] Replace custom situ_mx_quant with CANN implementation",
+          "merged_at": "2026-12-09T01:39:56Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm-ascend/pull/23986",
+          "title": "[Performance][KV Pool] Overlap the final layerwise KV save with eager MTP attention",
+          "merged_at": "2026-12-04T15:28:27Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm-ascend/pull/23117",
+          "title": "[Feature][Engram]engram offload via memfabric",
+          "merged_at": "2026-12-07T12:24:16Z"
+        }
+      ]
+    },
+    {
+      "source_group": "extra3",
+      "method": "GitHub merged PR 全窗口定向检索；返回上限30或50，非穷尽",
+      "window": "2026-12-04T00:00:00Z/2026-12-11T00:00:00Z",
+      "result": "候选按实际merged_at再次筛选",
+      "sources": [
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23697",
+          "title": "[None][infra] Waive 10 failed cases for main in post-merge 3117",
+          "merged_at": "2026-12-10T03:05:40Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23345",
+          "title": "[https://nvbugs/7191154][docs] Clarify support for DS v4.1 Flash",
+          "merged_at": "2026-12-04T10:33:43Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/22792",
+          "title": "[TRTLLM-18168][feat] DeepSeek-V4.1: Flash NVFP4 modeling_v2 targets",
+          "merged_at": "2026-12-07T07:53:24Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/22971",
+          "title": "[TRTLLM-18337][test] Add multi-node DeepSeek V4.1 Flash stress coverage",
+          "merged_at": "2026-12-07T07:53:24Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/22966",
+          "title": "[None][test] Move superseded DeepSeek/GLM models to post-merge and add pre-merge coverage for the current ones",
+          "merged_at": "2026-12-04T10:33:43Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/22880",
+          "title": "[https://nvbugs/7144939][fix] DeepSeek-V4.1: compile row-count-specialized kernels during warmup",
+          "merged_at": "2026-12-04T08:33:40Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23331",
+          "title": "[https://nvbugs/7194672][fix] Declare DeepseekV4ForCausalLM architecture in B200 DeepSeek-V4.1-Flash disagg perf config",
+          "merged_at": "2026-12-04T09:13:42Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23591",
+          "title": "[TRTLLM-18601][fix] Fix GB300 post-merge MPI root launch and _precision import in DeepSeek-V4.1 tests",
+          "merged_at": "2026-12-10T04:28:39Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23368",
+          "title": "[https://nvbugs/7191600][fix] Fix TRTLLM-Gen MoE dummy routing bias collapse and seed per bucket",
+          "merged_at": "2026-12-07T16:33:40Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23124",
+          "title": "[None][perf] Shorten decode CUDA graph capture at startup",
+          "merged_at": "2026-12-10T03:22:40Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23481",
+          "title": "[TRTLLM-18336][test] Add GLM-5.3-Flash multinode stress coverage",
+          "merged_at": "2026-12-10T04:50:37Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23483",
+          "title": "[https://nvbugs/7208351][fix] Match DSpark settings across perf workers",
+          "merged_at": "2026-12-07T13:43:38Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/22371",
+          "title": "[TRTLLM-16622][perf] DeepSeek-V4.1: DSpark draft with a vocabulary-split head, stage-0 token table, Markov chain and draft MoE",
+          "merged_at": "2026-12-10T07:16:44Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/22516",
+          "title": "[https://nvbugs/7088440][test] Separate disagg weight loading and execution timeouts",
+          "merged_at": "2026-12-04T09:13:43Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/22291",
+          "title": "[None][feat] Refuse modeling_v2 step targets for engine features they do not declare",
+          "merged_at": "2026-12-08T10:13:47Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23187",
+          "title": "[None][perf] mHC: fuse lossless MoeSharedAdd and BF16 MoeCombinePlane into post-collapse norm",
+          "merged_at": "2026-12-08T15:23:39Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23299",
+          "title": "[None][perf] Blackwell MoE: integrate SM103 Low-M tcgen05 FC1/FC2 kernels and M-way parallel Split-K route-quant",
+          "merged_at": "2026-12-10T14:53:39Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23404",
+          "title": "[https://nvbugs/7191661][fix] Add SM107 EP32 generation-phase tactics for Kimi K3.1 Pro",
+          "merged_at": "2026-12-07T14:23:41Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23376",
+          "title": "[None][infra] Run MiniMax-M3, Kimi-K3 and GLM-5.3-Flash V1 perf-sanity every 4 builds",
+          "merged_at": "2026-12-04T13:23:39Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/22038",
+          "title": "[#22044][fix] Keep logits rows aligned with the sampler when context logits are gathered without the plan",
+          "merged_at": "2026-12-05T00:23:40Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23592",
+          "title": "[https://nvbugs/7125228][fix] Prewarm CSA2 query_gemm_rope and FP8 fixup kernels during decoder warmup",
+          "merged_at": "2026-12-09T03:33:40Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23303",
+          "title": "[None][perf] Blackwell CuTe-DSL: AutoTuner-driven MXFP8 dense projection tactics, wide FP8 epilogue, in-kernel scale padding and TMA row padding",
+          "merged_at": "2026-12-10T15:07:38Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23313",
+          "title": "[None][test] Cut pre-merge unit-test GPU time on the B200 and GB300 lists",
+          "merged_at": "2026-12-09T08:33:43Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/22137",
+          "title": "[None][infra] Add a report for the checkpoint I/O CI startup experiment",
+          "merged_at": "2026-12-04T23:03:39Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23296",
+          "title": "[None][perf] SM103 mHC/Norm: integrate deduplicated 256-bit Q-Norm 80T, TopkReduce, mHC Coef and Cluster PostCollapseNorm",
+          "merged_at": "2026-12-09T16:13:39Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23186",
+          "title": "[None][perf] MoE: add online drift-aware dynamic expert placement without offline calibration",
+          "merged_at": "2026-12-07T11:43:38Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23588",
+          "title": "[None][test] Cut Modeling V2 pre-merge time: B300 workers and x86_64-only CPU tests",
+          "merged_at": "2026-12-09T11:03:39Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23476",
+          "title": "[None][feat] Add Qwen4-35B-A3B model support and RTX PRO 6000 recipes",
+          "merged_at": "2026-12-09T08:03:39Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23184",
+          "title": "[None][perf] Blackwell MoE: add CuTe-DSL FusedRouterV4 with TMEM/PDL deadlock fix",
+          "merged_at": "2026-12-07T16:33:40Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23330",
+          "title": "[https://nvbugs/7191627][fix] Restrict CuteDSL NVFP4 FC1 output zeroing to dense all-to-all layouts",
+          "merged_at": "2026-12-05T10:33:37Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23155",
+          "title": "[None][test] Cut the pre-merge CI time of the indexer Top-K unit tests",
+          "merged_at": "2026-12-09T02:23:39Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23355",
+          "title": "[None][test] Add Kimi K3.1 Pro MXFP4 GB300 post-merge perf-sanity cases",
+          "merged_at": "2026-12-10T09:02:42Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23298",
+          "title": "[None][perf] CSA2 SM103: integrate bitwise-exact SparseTopK, MappedRadixTopK, ReindexSelect, Pre-MQA, StageCompactDedup/StageDequant, and FullLogits",
+          "merged_at": "2026-12-10T00:33:24Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/18345",
+          "title": "[None][fix] two silent DeepSeek-V4 defects: prompt handoff and withheld stream text",
+          "merged_at": "2026-12-09T10:33:29Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23553",
+          "title": "[https://nvbugs/7191647][fix] Add opt-in plain TMA scale-factor transport for large SM107 MegaMoE generation-phase workloads",
+          "merged_at": "2026-12-10T22:01:39Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/20856",
+          "title": "[#20407][perf] Annotate PyTorch inference workflow",
+          "merged_at": "2026-12-04T18:23:44Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/21693",
+          "title": "[None][feat] Mistral Large 4: carry feat/mistral-large-4 onto main",
+          "merged_at": "2026-12-04T03:38:39Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/22383",
+          "title": "[TRTLLM-17905][feat] Support guided decoding with DSpark",
+          "merged_at": "2026-12-09T03:33:40Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23189",
+          "title": "[None][perf] Blackwell persistent GEMM: add exact Block-32 Gumbel-Max argmax epilogue",
+          "merged_at": "2026-12-08T16:33:44Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23194",
+          "title": "[None][perf] CSA2: integrate C++17 nanobind host_prep helpers into main bindings",
+          "merged_at": "2026-12-08T13:53:38Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23628",
+          "title": "[TRTLLM-18614][feat] Add GenerationExecutorGrpcProxy as a gRPC peer of the ZMQ executor proxy",
+          "merged_at": "2026-12-10T14:42:39Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/22635",
+          "title": "[TRTLLM-18000][feat] Accept precomputed prompt_embeds on the PyTorch backend",
+          "merged_at": "2026-12-09T00:33:37Z"
+        }
+      ]
+    },
+    {
+      "source_group": "pytorch/ao",
+      "entry": "https://github.com/pytorch/ao",
+      "method": "窗口内 fp 关键词 commit 检索，至多5项；空结果不证明无更新",
+      "window": "2026-12-04T00:00:00Z/2026-12-11T00:00:00Z",
+      "result": "关键词检索未命中；覆盖有限"
+    },
+    {
+      "source_group": "pytorch/pytorch",
+      "entry": "https://github.com/pytorch/pytorch",
+      "method": "窗口内 fp 关键词 commit 检索，至多5项；空结果不证明无更新",
+      "window": "2026-12-04T00:00:00Z/2026-12-11T00:00:00Z",
+      "result": "返回候选"
+    },
+    {
+      "source_group": "deepspeedai/DeepSpeed",
+      "entry": "https://github.com/deepspeedai/DeepSpeed",
+      "method": "窗口内 fp 关键词 commit 检索，至多5项；空结果不证明无更新",
+      "window": "2026-12-04T00:00:00Z/2026-12-11T00:00:00Z",
+      "result": "关键词检索未命中；覆盖有限"
+    },
+    {
+      "source_group": "NVIDIA/Model-Optimizer",
+      "entry": "https://github.com/NVIDIA/Model-Optimizer",
+      "method": "窗口内 fp 关键词 commit 检索，至多5项；空结果不证明无更新",
+      "window": "2026-12-04T00:00:00Z/2026-12-11T00:00:00Z",
+      "result": "关键词检索未命中；覆盖有限"
+    },
+    {
+      "source_group": "vllm-project/llm-compressor",
+      "entry": "https://github.com/vllm-project/llm-compressor",
+      "method": "窗口内 fp 关键词 commit 检索，至多5项；空结果不证明无更新",
+      "window": "2026-12-04T00:00:00Z/2026-12-11T00:00:00Z",
+      "result": "关键词检索未命中；覆盖有限"
+    },
+    {
+      "source_group": "intel/auto-round",
+      "entry": "https://github.com/intel/auto-round",
+      "method": "窗口内 fp 关键词 commit 检索，至多5项；空结果不证明无更新",
+      "window": "2026-12-04T00:00:00Z/2026-12-11T00:00:00Z",
+      "result": "关键词检索未命中；覆盖有限"
+    },
+    {
+      "source_group": "flashinfer-ai/flashinfer",
+      "entry": "https://github.com/flashinfer-ai/flashinfer",
+      "method": "窗口内 fp 关键词 commit 检索，至多5项；空结果不证明无更新",
+      "window": "2026-12-04T00:00:00Z/2026-12-11T00:00:00Z",
+      "result": "返回候选"
+    },
+    {
+      "source_group": "Dao-AILab/flash-attention",
+      "entry": "https://github.com/Dao-AILab/flash-attention",
+      "method": "窗口内 fp 关键词 commit 检索，至多5项；空结果不证明无更新",
+      "window": "2026-12-04T00:00:00Z/2026-12-11T00:00:00Z",
+      "result": "关键词检索未命中；覆盖有限"
+    },
+    {
+      "source_group": "deepseek-ai/FlashMLA",
+      "entry": "https://github.com/deepseek-ai/FlashMLA",
+      "method": "窗口内 fp 关键词 commit 检索，至多5项；空结果不证明无更新",
+      "window": "2026-12-04T00:00:00Z/2026-12-11T00:00:00Z",
+      "result": "关键词检索未命中；覆盖有限"
+    },
+    {
+      "source_group": "deepseek-ai/DeepGEMM",
+      "entry": "https://github.com/deepseek-ai/DeepGEMM",
+      "method": "窗口内 fp 关键词 commit 检索，至多5项；空结果不证明无更新",
+      "window": "2026-12-04T00:00:00Z/2026-12-11T00:00:00Z",
+      "result": "关键词检索未命中；覆盖有限"
+    },
+    {
+      "source_group": "deepseek-ai/DeepInfer",
+      "entry": "https://github.com/deepseek-ai/DeepInfer",
+      "method": "窗口内 fp 关键词 commit 检索，至多5项；空结果不证明无更新",
+      "window": "2026-12-04T00:00:00Z/2026-12-11T00:00:00Z",
+      "result": "关键词检索未命中；覆盖有限"
+    },
+    {
+      "source_group": "deepseek-ai/DeepEP",
+      "entry": "https://github.com/deepseek-ai/DeepEP",
+      "method": "窗口内 fp 关键词 commit 检索，至多5项；空结果不证明无更新",
+      "window": "2026-12-04T00:00:00Z/2026-12-11T00:00:00Z",
+      "result": "关键词检索未命中；覆盖有限"
+    },
+    {
+      "source_group": "NVIDIA/nccl",
+      "entry": "https://github.com/NVIDIA/nccl",
+      "method": "窗口内 fp 关键词 commit 检索，至多5项；空结果不证明无更新",
+      "window": "2026-12-04T00:00:00Z/2026-12-11T00:00:00Z",
+      "result": "关键词检索未命中；覆盖有限"
+    },
+    {
+      "source_group": "ROCm/mori",
+      "entry": "https://github.com/ROCm/mori",
+      "method": "窗口内 fp 关键词 commit 检索，至多5项；空结果不证明无更新",
+      "window": "2026-12-04T00:00:00Z/2026-12-11T00:00:00Z",
+      "result": "关键词检索未命中；覆盖有限"
+    },
+    {
+      "source_group": "ROCm/aiter",
+      "entry": "https://github.com/ROCm/aiter",
+      "method": "窗口内 fp 关键词 commit 检索，至多5项；空结果不证明无更新",
+      "window": "2026-12-04T00:00:00Z/2026-12-11T00:00:00Z",
+      "result": "返回候选"
+    },
+    {
+      "source_group": "triton-lang/triton",
+      "entry": "https://github.com/triton-lang/triton",
+      "method": "窗口内 fp 关键词 commit 检索，至多5项；空结果不证明无更新",
+      "window": "2026-12-04T00:00:00Z/2026-12-11T00:00:00Z",
+      "result": "关键词检索未命中；覆盖有限"
+    },
+    {
+      "source_group": "NVIDIA/cutlass",
+      "entry": "https://github.com/NVIDIA/cutlass",
+      "method": "窗口内 fp 关键词 commit 检索，至多5项；空结果不证明无更新",
+      "window": "2026-12-04T00:00:00Z/2026-12-11T00:00:00Z",
+      "result": "关键词检索未命中；覆盖有限"
+    },
+    {
+      "source_group": "LMCache/LMCache",
+      "entry": "https://github.com/LMCache/LMCache",
+      "method": "窗口内 fp 关键词 commit 检索，至多5项；空结果不证明无更新",
+      "window": "2026-12-04T00:00:00Z/2026-12-11T00:00:00Z",
+      "result": "关键词检索未命中；覆盖有限"
+    },
+    {
+      "source_group": "ai-dynamo/dynamo",
+      "entry": "https://github.com/ai-dynamo/dynamo",
+      "method": "窗口内 fp 关键词 commit 检索，至多5项；空结果不证明无更新",
+      "window": "2026-12-04T00:00:00Z/2026-12-11T00:00:00Z",
+      "result": "关键词检索未命中；覆盖有限"
+    },
+    {
+      "source_group": "IST-DASLab/marlin",
+      "entry": "https://github.com/IST-DASLab/marlin",
+      "method": "窗口内 fp 关键词 commit 检索，至多5项；空结果不证明无更新",
+      "window": "2026-12-04T00:00:00Z/2026-12-11T00:00:00Z",
+      "result": "关键词检索未命中；覆盖有限"
+    }
+  ],
+  "research_supplement_20261211": {
+    "dedup": "最近六期和141个历史主题已核对；20261127提出的七项补录均已在20261204发布，本期不重报",
+    "focus": "已检索DeepSeek-V4.1、DeepSeek V4.1、DSV4.1、dsv41、DSpark、Engram以及Rubin structured/elementwise 2:4和adaptive/dynamic compression；重点阅读选中PR最终diff和作者测量",
+    "papers_submission_utc": {
+      "FacetMoE": "2026-12-08T11:41:06Z",
+      "BiTonic": "2026-12-08T11:47:30Z",
+      "MSA2": "2026-12-04T12:44:38Z"
+    },
+    "experiments": "未运行硬件实验",
+    "audit_path": "C:\\Users\\qigua\\.codex\\automations\\automation\\payload-20261211.json"
   }
 }
