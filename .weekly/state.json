@@ -2989,26 +2989,303 @@
       "open_questions": [
         "继续跟踪正式发布、目标模型端到端精度与性能；无新增证据不重报"
       ]
+    },
+    {
+      "topic_id": "20261218-saltq",
+      "category": "train",
+      "framework_or_vendor": "论文与方法推荐",
+      "title": "SALTQ：把可训练预算集中到低比特关键列",
+      "status": "已核实公开资料；未运行实验",
+      "event_date": "2026-12-15",
+      "canonical_sources": [
+        "https://arxiv.org/html/2612.24385v1"
+      ],
+      "last_verified_at": "2026-12-18T01:42:30.794402+00:00",
+      "last_reported_at": "train/20261218.md#saltq",
+      "core_conclusion": "低于四比特的微调往往要在恢复精度与训练成本间取舍。SALTQ 按 activation 能量找出少量敏感列，在目标位宽内训练这些列，其余组只更新 zero-point，避免为全部权重计算完整梯度。分段 channel permutation 把敏感列聚成完整量化组，推理保留少量 residual-stream 重排，最终导出统一低比特 checkpoint，无需额外 FP16 列或 adapter 分支。\n\n作者在 Llama-2-7B、Qwen2.5-32B 的 INT2 实验中，相对所比较基线报告 GSM8K 至少高 3.8 个百分点；INT3 的部分任务接近 FP16 QLoRA。论文称训练时间接近 QLoRA，代码尚待发布。这里验证的是微调与部署表示，不能据此认定已有原生 INT2 kernel 或 V4.1 适配。",
+      "open_questions": [
+        "跟踪正式发布、完整模型精度及端到端测量；无新证据不重报"
+      ]
+    },
+    {
+      "topic_id": "20261218-rl",
+      "category": "train",
+      "framework_or_vendor": "TensorRT-LLM",
+      "title": "重点推荐：V4.1 RL 增量加载与确定性 mHC",
+      "status": "已核实公开资料；未运行实验",
+      "event_date": "2026-12-17",
+      "canonical_sources": [
+        "https://github.com/NVIDIA/TensorRT-LLM/pull/23510"
+      ],
+      "last_verified_at": "2026-12-18T01:42:30.794402+00:00",
+      "last_reported_at": "train/20261218.md#rl",
+      "core_conclusion": "RL rollout 的权重更新不仅需要加载新参数，也要维持 graph 所引用缓冲区和计算顺序。此次为 V4/V4.1 loader 增加显式 partial loading，并在确定性模式下让 mHC pre-mapping 绕过 autotuner，固定单 split FMA 路径，减少不同 token bucket 与副本间归约顺序差异。缺失模块可跳过，未知 key 仍拒绝；Engram 的派生状态仅在相关参数更新时失效。\n\n作者报告 GB300 上指定 mHC 输入跨 batch 逐位一致，但这不是完整 RL 收敛验证。最终实现还限制不支持的 MegaMoE DeepGEMM 更新，并检查 CSA2 scale 与 fused buffer 的复用条件；因此不能把 partial loading 理解为任意 expert 子集都可热更新。默认加载语义保持原样。",
+      "open_questions": [
+        "跟踪正式发布、完整模型精度及端到端测量；无新证据不重报"
+      ],
+      "verified_merge_commit": "10b407080418be7fedba355e4790c7c6bd901c99",
+      "merged_at": "2026-12-17T00:50:37Z"
+    },
+    {
+      "topic_id": "20261218-te",
+      "category": "train",
+      "framework_or_vendor": "Transformer Engine",
+      "title": "Row-scaled NVFP4 接入 te.ops.GroupedLinear",
+      "status": "已核实公开资料；未运行实验",
+      "event_date": "2026-12-12",
+      "canonical_sources": [
+        "https://github.com/NVIDIA/TransformerEngine/pull/4071"
+      ],
+      "last_verified_at": "2026-12-18T01:42:30.794402+00:00",
+      "last_reported_at": "train/20261218.md#te",
+      "core_conclusion": "此前 row-scaled NVFP4 已进入 GroupedLinear module，op fuser 路径却仍拒绝该 recipe。本次将支持补到 te.ops.GroupedLinear，依据 recipe 在 grouped tensor 与 split quantization 之间选择，并补齐 NVFP4 grouped scale swizzle；同时修正未预先 swizzle 的 block-scaled B 操作数方向。\n\nRow-scaled activation 的 grouped 路径要求 cuBLASLt 13.4+、不使用 RHT 且关闭 4over6，row-scaled weight 同样要求该库版本。fused grouped MLP 尚不支持此 recipe，基础 ops 仍以未融合方式运行；sequence parallelism 和 Userbuffers overlap 的限制也没有消失。新增的是训练执行路径覆盖，原文未给出整步吞吐或收敛收益。",
+      "open_questions": [
+        "跟踪正式发布、完整模型精度及端到端测量；无新证据不重报"
+      ],
+      "verified_merge_commit": "92daed247e6a2c721f64825e0fb3c9ba3cb28bda",
+      "merged_at": "2026-12-12T00:41:19Z"
+    },
+    {
+      "topic_id": "20261218-1214",
+      "category": "inference",
+      "framework_or_vendor": "论文与方法推荐",
+      "title": "重点推荐：V4.1-Flash-1214 将并行工具调用用于缩短任务时间",
+      "status": "已核实公开资料；未运行实验",
+      "event_date": "2026-12-14",
+      "canonical_sources": [
+        "https://api-docs.deepseek.com/news/news261214/"
+      ],
+      "last_verified_at": "2026-12-18T01:42:30.794402+00:00",
+      "last_reported_at": "inference/20261218.md#1214",
+      "core_conclusion": "DeepSeek 官方发布 V4.1-Flash-1214，强调在相近输出长度下，通过并行 tool calls 减少等待轮次，改善长程任务的性能与耗时关系。这对 serving 研究的意义是：任务耗时不只取决于 decode tokens/s，模型发起工具的组织方式也会改变端到端瓶颈。它是 V4.1 Flash 的新 checkpoint，不能与 V4 Pro 或先前 1017 的结果混用。\n\n官方同时增加面向训练基础设施及 Ascend kernel 开发的内部评估，涉及通信、RL 基础设施与性能排查。这些结果反映模型能力，不能等同于训练系统自身提速；公告也未建立新的低比特格式收益。后续比较框架优化时应明确 checkpoint 与 agent harness，避免把模型能力变化归因于 kernel。",
+      "open_questions": [
+        "跟踪正式发布、完整模型精度及端到端测量；无新证据不重报"
+      ]
+    },
+    {
+      "topic_id": "20261218-w4a4",
+      "category": "inference",
+      "framework_or_vendor": "SGLang",
+      "title": "重点推荐：Rubin V4.1 W4A4 MegaMoE 接入 FlashInfer",
+      "status": "已核实公开资料；未运行实验",
+      "event_date": "2026-12-17",
+      "canonical_sources": [
+        "https://github.com/sgl-project/sglang/pull/51629"
+      ],
+      "last_verified_at": "2026-12-18T01:42:30.794402+00:00",
+      "last_reported_at": "inference/20261218.md#w4a4",
+      "core_conclusion": "SGLang 为 flashinfer_megamoe backend 增加显式 W4A4 MXFP4 选择：两侧使用 E2M1 数据与每 32 值一个 E8M0 scale，权重转成 FlashInfer 所需布局并让 EPLB 原地搬移。与此同时，DP attention 下 decoder SWA bounded replay 可在该 backend 启用，避免后段层重复处理全部 prefill 行。它属于低比特 MoE 执行与模型级 attention 工作量优化，不是 Rubin 2:4 activation compression。\n\n作者在 Rubin DEP2 上报告每层 kernel 快 17%—24%，但冷 32K prefill 的整次迭代仅改善约 2%，KV 容量增加 39%；decode 的 DEP32 测量仍偏向 DeepGEMM。需 SM107、FP4 expert checkpoint 和显式开关，带 vision tower 时要求 language-model-only。bounded replay 不与完整 prefill 数值等价，要求训练 logprob 对齐的 RL 场景尤其需区分。",
+      "open_questions": [
+        "跟踪正式发布、完整模型精度及端到端测量；无新证据不重报"
+      ],
+      "verified_merge_commit": "fd8c58b44defdded3b9238fc13e06c73f59dbdd4",
+      "merged_at": "2026-12-17T05:25:45Z"
+    },
+    {
+      "topic_id": "20261218-compact",
+      "category": "inference",
+      "framework_or_vendor": "SGLang",
+      "title": "V4.1 Ascend DSpark：按请求压紧 verify 行",
+      "status": "已核实公开资料；未运行实验",
+      "event_date": "2026-12-11",
+      "canonical_sources": [
+        "https://github.com/sgl-project/sglang/pull/52849"
+      ],
+      "last_verified_at": "2026-12-18T01:42:30.794402+00:00",
+      "last_reported_at": "inference/20261218.md#compact",
+      "core_conclusion": "固定 verify 窗口会为不同请求保留同样多的 target 行，即使某些请求只需较短 draft 验证。新增 compact 模式按请求选择窗口，将有效行打包成更小的 target forward；低 ratio attention 与 compressor 缓冲区按 graph token tier 分配，回放前原地刷新 offsets，并屏蔽 padding 与 idle rank，防止写入有效 KV 槽。\n\n作者在 Ascend A5、256 并发、90% cache 条件下报告输出吞吐从 6826 增至 7480 tokens/s，约提升 9.6%；这组配置不能外推至所有负载。A3/A5 有作者精度结果，但未充分描述评估口径，故不沿用其精度数字。功能需要显式 compact 选择及相应 sgl-kernel-npu 版本，改变的是验证工作量与布局。",
+      "open_questions": [
+        "跟踪正式发布、完整模型精度及端到端测量；无新证据不重报"
+      ],
+      "verified_merge_commit": "69a52d5723f00e960e16aba1a2ab5172d2c97060",
+      "merged_at": "2026-12-11T09:36:58Z"
+    },
+    {
+      "topic_id": "20261218-npugraph",
+      "category": "inference",
+      "framework_or_vendor": "SGLang",
+      "title": "V4.1 Ascend prefill graph：source 与 attention 一起捕获",
+      "status": "已核实公开资料；未运行实验",
+      "event_date": "2026-12-17",
+      "canonical_sources": [
+        "https://github.com/sgl-project/sglang/pull/52427"
+      ],
+      "last_verified_at": "2026-12-18T01:42:30.794402+00:00",
+      "last_reported_at": "inference/20261218.md#npugraph",
+      "core_conclusion": "旧 NPU graph metadata 针对 V4 的 ratio 4/128 组织，不能直接承载 V4.1 的 ratio 1/2 compressor、indexer 与消费它们的 attention。本次建立独立的 V4.1 数据契约，将低 ratio source 和 attention 作为整体捕获；固定缓冲区只原地刷新，按层保存 top-k，并统一 eager 与 replay 的行映射。若 source 无法捕获，整个组合回退 eager，避免半段 graph 读到旧 metadata。\n\n当前限定 A5 arch35、PP=1、单请求 replay，CP/DCP 与 draft prefill 不在范围内。CPU 契约测试和早期单算子 capture 已有证据，但作者明确指出组合 graph 的完整模型 A/B、TTFT 与吞吐验证仍待完成。值得跟踪的是消除 host launch 的实现基础，不能先写成已兑现的端到端提速。",
+      "open_questions": [
+        "跟踪正式发布、完整模型精度及端到端测量；无新证据不重报"
+      ],
+      "verified_merge_commit": "9ce4db9c2200319a0c1c2c892837b85ede3015fd",
+      "merged_at": "2026-12-17T11:11:14Z"
+    },
+    {
+      "topic_id": "20261218-topk",
+      "category": "inference",
+      "framework_or_vendor": "vLLM",
+      "title": "MI355X V4.1 indexer：中等长度少行 Top-512 保持单 block",
+      "status": "已核实公开资料；未运行实验",
+      "event_date": "2026-12-18",
+      "canonical_sources": [
+        "https://github.com/vllm-project/vllm/pull/67367"
+      ],
+      "last_verified_at": "2026-12-18T01:42:30.794402+00:00",
+      "last_reported_at": "inference/20261218.md#topk",
+      "core_conclusion": "gfx950 原先对超过 16K 的行拆分 Top-512，再启动第二个 kernel 合并候选。V4.1 的低并发 DSpark verify 常只有少量 query 行，本次把不超过 32 行、所有有效行长度均不超过约 36K 的调用保留为单 block，省去拆分与合并；更长的行继续原路径。device 与 host 使用一致判定，graph 的 grid 和 workspace 仍只依赖 shape。\n\n36K 是作者在 MI355X、7 行 V4.1 数据上测得的取舍点，不是算法上限。补丁包含跨阈值 graph replay 与 Top-k 正确性检查，最终 main 上重测了 kernel，但端到端与精度数据没有在同一最终基线全部重跑。因此推荐其减少 indexer 调度成本的机制，不把旧服务测量直接归于最终合入版本。",
+      "open_questions": [
+        "跟踪正式发布、完整模型精度及端到端测量；无新证据不重报"
+      ],
+      "verified_merge_commit": "2f18c42f055adafc8e5b6472e0d5661191b12a86",
+      "merged_at": "2026-12-17T22:36:01Z"
+    },
+    {
+      "topic_id": "20261218-xpu",
+      "category": "inference",
+      "framework_or_vendor": "vLLM",
+      "title": "Intel XPU：DeepKLOX 接通 V4/V4.1 底层算子",
+      "status": "已核实公开资料；未运行实验",
+      "event_date": "2026-12-17",
+      "canonical_sources": [
+        "https://github.com/vllm-project/vllm/pull/74575"
+      ],
+      "last_verified_at": "2026-12-18T01:42:30.794402+00:00",
+      "last_reported_at": "inference/20261218.md#xpu",
+      "core_conclusion": "vLLM 新增可选 DeepKLOX bindings，覆盖 mHC、sparse MLA、KPool、FP8/MXFP4 indexer MQA logits 与 norm/RoPE/quantization 融合。在检测到 Xe3P 且安装 deepklox 时走新 kernel，否则保留已有 fallback；indexer 的 MXFP4 KV dtype 也开放到 XPU，native decode 限定 next_n=1。\n\n这项 PR 是两阶段接入中的 kernel 层，模型启用依赖后续 modeling PR。作者在 Intel GPU D-Series 上与后续 PR 组合测试 V4.1 Flash 的 GSM8K，但不能据此声称本 PR 单独即可完成端到端部署，也未给出吞吐测量。它为跨平台研究提供了实际接口与布局入口，稀疏 attention 不应混称硬件 2:4 稀疏。",
+      "open_questions": [
+        "跟踪正式发布、完整模型精度及端到端测量；无新证据不重报"
+      ],
+      "verified_merge_commit": "d4547165dba953b0725d7b93330122d8265388c3",
+      "merged_at": "2026-12-17T00:19:15Z"
+    },
+    {
+      "topic_id": "20261218-primts",
+      "category": "inference",
+      "framework_or_vendor": "TensorRT-LLM",
+      "title": "重点推荐：CSA2 PrimTS 直接消费 packed KV，并改变 fp8 配置含义",
+      "status": "已核实公开资料；未运行实验",
+      "event_date": "2026-12-14",
+      "canonical_sources": [
+        "https://github.com/NVIDIA/TensorRT-LLM/pull/22659"
+      ],
+      "last_verified_at": "2026-12-18T01:42:30.794402+00:00",
+      "last_reported_at": "inference/20261218.md#primts",
+      "core_conclusion": "V4.1 CSA2 增加 PrimTS sparse MLA provider，直接消费 packed SWA 与 NVFP4 MAIN KV，减少 staging。关键兼容性变化是显式 fp8 现在选择 512-byte E4M3 SWA 行，使用一个二次幂 scale；fp8_ds_mla 保留 528-byte、每 32 channel 一份 UE8M0 scale 的旧记录。SM100/103/107 的自动选择在 fp8 配置下走 PrimTS，其余 dtype 保持 native provider。\n\nP/D 两端必须使用一致的格式与 scale，注册阶段会拒绝不匹配；旧 fp8 行为需通过 fp8_ds_mla 保留。作者给出 GB300 AgentX 指定 serving 点的 P90 interactivity 改善，但同时改变 provider 与缓存数值表示，不能解释为单个 kernel 的纯收益。实现依赖 vendored PrimTS 与匹配工具链，新增路径也不等于所有 ModelingV2 target 均可使用。",
+      "open_questions": [
+        "跟踪正式发布、完整模型精度及端到端测量；无新证据不重报"
+      ],
+      "verified_merge_commit": "e0375d72e6851962621785a26e0d709f8f7d2ce6",
+      "merged_at": "2026-12-14T09:09:38Z"
+    },
+    {
+      "topic_id": "20261218-defaults",
+      "category": "gpu",
+      "framework_or_vendor": "NVIDIA / Rubin",
+      "title": "Rubin MegaMoE：默认调度按 capacity 选择",
+      "status": "已核实公开资料；未运行实验",
+      "event_date": "2026-12-18",
+      "canonical_sources": [
+        "https://github.com/flashinfer-ai/flashinfer/pull/10974"
+      ],
+      "last_verified_at": "2026-12-18T01:42:30.794402+00:00",
+      "last_reported_at": "gpu/20261218.md#defaults",
+      "core_conclusion": "FlashInfer 将分布式 SwiGLU 的 capacity-based schedule 扩展到 NVFP4、MXFP8×MXFP8、MXFP4×MXFP4 等路径；调用者未指定 launch 参数时自动采用相应安排，显式参数和 batch-invariant 配置保留既有行为。多数格式切到 256-wide N tile 的阈值从每 rank 2048 tokens 提前到 1024，减少默认配置与离线调优结果的距离。\n\n作者在 Rubin、top-6 随机输入下，EP4、H4096/I2048/E256、1024 tokens/rank 的 NVFP4＋BF16 combine 从约 207 降至 119 微秒。这是预置输入的 MegaMoE kernel 测量，不是 V4.1 整模型结果。部分 disk-reload 测试仍失败，若干 graph 与 shared-expert 多卡测试未运行；它是调度改进，不是新 FP4 格式或 adaptive compression 机制。",
+      "open_questions": [
+        "跟踪正式发布、完整模型精度及端到端测量；无新证据不重报"
+      ],
+      "verified_merge_commit": "5d29df38f6fa0d1a636075582a5d68e6bb93b85d",
+      "merged_at": "2026-12-17T23:59:02Z"
+    },
+    {
+      "topic_id": "20261218-fence",
+      "category": "gpu",
+      "framework_or_vendor": "NVIDIA / Rubin",
+      "title": "Triton Gluon：明确 Tensor Memory 的跨线程交接顺序",
+      "status": "已核实公开资料；未运行实验",
+      "event_date": "2026-12-17",
+      "canonical_sources": [
+        "https://github.com/triton-lang/triton/pull/13291"
+      ],
+      "last_verified_at": "2026-12-18T01:42:30.794402+00:00",
+      "last_reported_at": "gpu/20261218.md#fence",
+      "core_conclusion": "Gluon 为 Blackwell 与 Rubin 增加 tcgen05_fence 的 release/acquire 接口，并让 Membar 分析推断 TMEM 交接与 mbarrier completion 周围的 fence。release 在发布前处理待完成 TMEM 访问，acquire 在等待后约束消费；inline assembly 的 TMEM descriptor 也进入读写依赖分析，降低编译器看不见交接关系的风险。\n\nfence 本身不完成异步 MMA、不同步线程，也不提供通用 global memory 顺序，不能替代对应 wait/barrier。作者提供 lowering 与 GB300 测试，Rubin 曾编译为 sm_107a cubin，但没有 Rubin 硬件执行验证。这是编写低比特流水线的正确性基础，而非新的算术能力或已测得的整模型加速。",
+      "open_questions": [
+        "跟踪正式发布、完整模型精度及端到端测量；无新证据不重报"
+      ],
+      "verified_merge_commit": "cd2ea9ce77b31867524b6f1dc3ca72a378dac2fb",
+      "merged_at": "2026-12-17T15:44:07Z"
+    },
+    {
+      "topic_id": "20261218-mori",
+      "category": "gpu",
+      "framework_or_vendor": "AMD",
+      "title": "重点推荐：MoRI 将 V4.1 decode all-reduce 与 MXFP8 量化合并",
+      "status": "已核实公开资料；未运行实验",
+      "event_date": "2026-12-17",
+      "canonical_sources": [
+        "https://github.com/ROCm/mori/pull/1228"
+      ],
+      "last_verified_at": "2026-12-18T01:42:30.794402+00:00",
+      "last_reported_at": "gpu/20261218.md#mori",
+      "core_conclusion": "新增 GemmAllReduceDecodeOp 将原有 MXFP8 GEMM、all-reduce、量化三次 launch 缩成两次：GEMM 后由一个 HIP kernel 完成归约和输出 MXFP8。通信依据 M 选择 one-shot、two-shot 或分阶段 pull，线上表示使用 11/12-bit 压缩 wire，而非直接传 BF16。因而输出不保证与 BF16 all-reduce 逐位一致。\n\n作者在 MI355X 四卡 TP4、V4.1 wo_b 的 N=5120/K=2048 配置上，M=48 时从 15.66 降至 12.89 微秒；这是算子链测量。实现限 gfx950、四 rank 和规定维度，需要 AITER。精度界限来自测试输入，NaN 会变有限值、Inf 会影响同组编码值，尚不能据此认定完整模型质量不变；压缩通信也不等同硬件无损压缩。",
+      "open_questions": [
+        "跟踪正式发布、完整模型精度及端到端测量；无新证据不重报"
+      ],
+      "verified_merge_commit": "f0061ee2f710c032bc405018867502c55d017234",
+      "merged_at": "2026-12-17T14:50:43Z"
+    },
+    {
+      "topic_id": "20261218-loom",
+      "category": "gpu",
+      "framework_or_vendor": "AMD",
+      "title": "Strix Halo 官方新实践：量化模型包接入本地 agent 服务",
+      "status": "已核实公开资料；未运行实验",
+      "event_date": "2026-12-15",
+      "canonical_sources": [
+        "https://rocm.blogs.amd.com/artificial-intelligence/strix-halo-agentic/README.html"
+      ],
+      "last_verified_at": "2026-12-18T01:42:30.794402+00:00",
+      "last_reported_at": "gpu/20261218.md#loom",
+      "core_conclusion": "AMD 新博客展示实验性 Loom 编译与运行时如何加载 Qwen4-35B-A3B 的 UD-Q4_K_XL 模型包，在 Strix Halo 集成 GPU 上提供统一 HTTP endpoint，再连接不同 agent harness。模型包同时携带程序、权重与 tokenizer，context preset 决定服务内存预算；系统的统一内存容量并不等于全部可供 GPU 使用。\n\n文章采用 128 GB 机器，强调 Windows 图形内存分配与不同 context preset 的对应关系。价值在量化模型、编译产物和 serving 的实际衔接，是本周新增部署解读；没有提供统一基线的吞吐或精度对比。虽然 Loom 项目面向多类设备，该示例执行在集成 GPU，不能写成 NPU 低比特执行证据。",
+      "open_questions": [
+        "跟踪正式发布、完整模型精度及端到端测量；无新证据不重报"
+      ]
+    },
+    {
+      "topic_id": "20261218-ascend",
+      "category": "gpu",
+      "framework_or_vendor": "华为昇腾",
+      "title": "重点推荐：950 超节点用域内 EP、跨域 FSDP 组织 MoE 训练",
+      "status": "已核实公开资料；未运行实验",
+      "event_date": "2026-12-11",
+      "canonical_sources": [
+        "https://cann.csdn.net/6b1bc59f40858c2d882193ec.html"
+      ],
+      "last_verified_at": "2026-12-18T01:42:30.794402+00:00",
+      "last_reported_at": "gpu/20261218.md#ascend",
+      "core_conclusion": "昇腾CANN 新技术文章把 950 的低精度格式与互联分层放在同一训练规划中：高频 expert 路由留在高速 Scale-Up 域，模型状态超出预算时再跨域扩 FSDP，优化器与 Engram 表按访问频率使用 Host DDR。其约 550B 档对应 V4.1 Flash，1.6T 对应 V4 Pro，10T 档明确属于架构外推。\n\n文中给出的域内外带宽差约为 8 倍，并分析 mHC 放大 residual 传输后 PP 的额外通信成本。因此推荐重点是并行策略如何配合内存层次，而非只比较 FP8/MXFP4 峰值。文章含 torchtitan-npu PC16 的实测拆解及更大规模规划，不能将所有规模视为完整训练实测；格式支持声明也不代替逐指令与收敛证据。",
+      "open_questions": [
+        "跟踪正式发布、完整模型精度及端到端测量；无新证据不重报"
+      ]
     }
   ],
   "watchlist": [
     {
       "topic_id": "RUBIN-ADAPTIVE-COMPRESSION",
-      "status": "官方adaptive compression旧机制保持已确认；本期新增locality测量与Triton TMA validity实现，非新的压缩格式",
+      "status": "既有官方机制继续有效；本周新增推荐为MegaMoE调度与TMEM同步，不认定新压缩格式",
       "last_reported_at": "gpu/0928.md",
       "open_questions": [
         "继续跟踪 adaptive compression 的新执行证据与端到端收益；不混同 VRFP4 论文命名"
       ],
-      "last_verified_at": "2026-12-11T00:13:25.315Z",
+      "last_verified_at": "2026-12-18T01:42:30.794402+00:00",
       "canonical_sources": [
         "https://developer.nvidia.com/blog/inside-nvidia-rubin-gpu-architecture-powering-the-era-of-agentic-ai/"
       ]
     },
     {
       "topic_id": "DEEPINFER-PUBLIC-RUNTIME",
-      "last_verified_at": "2026-12-11T00:13:25.315Z",
-      "last_verified_commit": "f894829c56c72ac9cfc5ecae95fbe3583c9b0e60",
-      "status": "本周评估与部署Q&A更新；未发现值得重复介绍的runtime能力新增，生态优化单独检索并入选",
+      "last_verified_at": "2026-12-18T01:42:30.794402+00:00",
+      "last_verified_commit": "cdd32f0ce5827ccdb817745d961d27c5353ec61e",
+      "status": "本周最新提交为fully masked sampler纠错及ModelScope下载；未据此认定新性能机制",
       "last_reported_at": "inference/20261204.md#deepinfer",
       "open_questions": [
         "官方完整 serving 交付和支持范围变化"
@@ -3060,47 +3337,21 @@
     "20261127"
   ],
   "coverage_counts": {
-    "NVIDIA/TransformerEngine": 25,
-    "NVIDIA/Megatron-LM": 91,
-    "deepspeedai/DeepSpeed": 19,
-    "pytorch/pytorch": 100,
-    "pytorch/ao": 2,
-    "NVIDIA/Model-Optimizer": 44,
-    "vllm-project/llm-compressor": 8,
-    "intel/auto-round": 7,
-    "vllm-project/vllm": 100,
-    "sgl-project/sglang": 100,
-    "NVIDIA/TensorRT-LLM": 100,
-    "ggml-org/llama.cpp": 100,
-    "deepseek-ai/DeepInfer": 2,
-    "flashinfer-ai/flashinfer": 100,
-    "Dao-AILab/flash-attention": 13,
-    "deepseek-ai/DeepGEMM": 0,
-    "deepseek-ai/FlashMLA": 3,
-    "IST-DASLab/marlin": 0,
-    "triton-lang/triton": 47,
-    "NVIDIA/cutlass": 4,
-    "ROCm/aiter": 100,
-    "uxlfoundation/oneDNN": 100,
-    "deepseek-ai/DeepEP": 1,
-    "NVIDIA/nccl": 0,
-    "ROCm/mori": 25,
-    "LMCache/LMCache": 75,
-    "ai-dynamo/dynamo": 100
+    "selected_topics": 15,
+    "repository_entries": 28,
+    "note": "查询有返回上限，不表示全量覆盖"
   },
   "schema_version": 1,
-  "issue": "20261211",
+  "issue": "20261218",
   "timezone": "Asia/Shanghai",
-  "scheduled_at": "2026-12-11T08:00:00+08:00",
-  "window_start": "2026-12-04T08:00:00+08:00",
-  "window_end_exclusive": "2026-12-11T08:00:00+08:00",
-  "verified_at": "2026-12-11T00:13:25.315Z",
+  "scheduled_at": "2026-12-18T08:00:00+08:00",
+  "window_start": "2026-12-11T08:00:00+08:00",
+  "window_end_exclusive": "2026-12-18T08:00:00+08:00",
+  "verified_at": "2026-12-18T01:42:30.794402+00:00",
   "coverage_limitations": [
-    "Intel、昇腾官方入窗博客不足；已有CANN版本页不冒充本周发布",
-    "部分项目仅关键词提交检索；PR返回上限30/50，非穷尽",
-    "AWS Trainium4官方页面与检索发布日期不同，未认定入窗"
+    "本期已检索跨厂商官方博客、论文及训练、量化、推理、算子与通信项目，并补查 V4.1 别名、组件和 Rubin 稀疏／压缩方向。Intel 入窗官方博客证据不足，采用已合入的 XPU 接口说明并保留组合验证边界。高提交量仓库的通用 PR 检索有返回上限，已补做全窗口 V4.1 定向查询，仍非穷尽；部分项目 release、文档与非 PR 提交覆盖不足。DeepInfer 本周查到 sampler 纠错与下载入口变化，没有据此包装新的性能能力。Rubin 既有 adaptive compression 不重复报道。"
   ],
-  "publication_date": "2026-12-11",
+  "publication_date": "2026-12-18",
   "issue_history": [
     {
       "issue": "20261023",
@@ -3282,30 +3533,53 @@
         "20261204-amd-glm",
         "20261204-intel"
       ]
+    },
+    {
+      "issue": "20261211",
+      "window_start": "2026-12-04T08:00:00+08:00",
+      "window_end_exclusive": "2026-12-11T08:00:00+08:00",
+      "publication_date": "2026-12-11",
+      "current_topic_ids": [
+        "20261211-facet",
+        "20261211-lora",
+        "20261211-master",
+        "20261211-quant",
+        "20261211-bitonic",
+        "20261211-msa2",
+        "20261211-dispatch",
+        "20261211-dspark",
+        "20261211-opus",
+        "20261211-prefill",
+        "20261211-ascend-host",
+        "20261211-ascend-hbm",
+        "20261211-v2",
+        "20261211-draft",
+        "20261211-modelopt",
+        "20261211-q8",
+        "20261211-locality",
+        "20261211-tma",
+        "20261211-sf",
+        "20261211-amd",
+        "20261211-prq"
+      ]
     }
   ],
   "current_topic_ids": [
-    "20261211-facet",
-    "20261211-lora",
-    "20261211-master",
-    "20261211-quant",
-    "20261211-bitonic",
-    "20261211-msa2",
-    "20261211-dispatch",
-    "20261211-dspark",
-    "20261211-opus",
-    "20261211-prefill",
-    "20261211-ascend-host",
-    "20261211-ascend-hbm",
-    "20261211-v2",
-    "20261211-draft",
-    "20261211-modelopt",
-    "20261211-q8",
-    "20261211-locality",
-    "20261211-tma",
-    "20261211-sf",
-    "20261211-amd",
-    "20261211-prq"
+    "20261218-saltq",
+    "20261218-rl",
+    "20261218-te",
+    "20261218-1214",
+    "20261218-w4a4",
+    "20261218-compact",
+    "20261218-npugraph",
+    "20261218-topk",
+    "20261218-xpu",
+    "20261218-primts",
+    "20261218-defaults",
+    "20261218-fence",
+    "20261218-mori",
+    "20261218-loom",
+    "20261218-ascend"
   ],
   "revision": 1,
   "research_supplement": {
@@ -8868,5 +9142,3108 @@
     },
     "experiments": "未运行硬件实验",
     "audit_path": "C:\\Users\\qigua\\.codex\\automations\\automation\\payload-20261211.json"
+  },
+  "coverage_records_20261218": [
+    {
+      "source_group": "sgl-project/sglang",
+      "entry": "https://github.com/sgl-project/sglang",
+      "window": "2026-12-11T08:00:00+08:00/2026-12-18T08:00:00+08:00",
+      "method": "窗口 merged PR 查询，通用结果20/30/60上限；主要推理栈另查全窗口V4.1至多50项",
+      "result": "返回候选，按技术贡献筛选",
+      "candidates": [
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/40731",
+          "title": "[Fix] disaggregation: Pin a retract rebootstrap to the prefill DP rank the receiver is bound to",
+          "merged_at": "2026-12-17T22:32:50Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/59125",
+          "title": "[CI] base-b: Move slow Nemotron and CUDA graph persistence e2e off the per-commit H100 lane",
+          "merged_at": "2026-12-17T23:51:52Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/59158",
+          "title": "[CI] jit-kernel: Run kernel correctness tests that need no Hopper path on the 5090 shards",
+          "merged_at": "2026-12-17T23:41:04Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/56010",
+          "title": "[Perf] dspark: Split dense top-p accept sampling across the DP-TP group",
+          "merged_at": "2026-12-17T23:30:58Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/58989",
+          "title": "[Doc] cookbook: Deprecate legacy pickers, polish HIG layout, and clean website copy",
+          "merged_at": "2026-12-17T23:06:25Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/57574",
+          "title": "[CI] prefetch: fetch only the Vidu S3 Mini files",
+          "merged_at": "2026-12-17T22:56:32Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/50991",
+          "title": "[Feat] linear-attn: Public extra_buffer hooks and docs for registered linear attention backends",
+          "merged_at": "2026-12-16T01:25:35Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/58899",
+          "title": "[CI] disaggregation: Skip FlashInfer autotuning in the GB300 PD accuracy test",
+          "merged_at": "2026-12-17T21:47:00Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/59137",
+          "title": "[Doc] diffusion: Document LTX and JoyEcho frame rounding",
+          "merged_at": "2026-12-17T21:40:35Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/58138",
+          "title": "[Doc] cookbook: Recommend --enable-strict-thinking for Qwen3.8-Flash-Next coding agents",
+          "merged_at": "2026-12-17T19:57:01Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/58493",
+          "title": "[Fix] ci: Lock FlashInfer stable-source setup and repair it in place",
+          "merged_at": "2026-12-17T17:43:07Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/59136",
+          "title": "[Doc] diffusion: Explain Pi0.5 real-time chunking requests",
+          "merged_at": "2026-12-17T19:22:17Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/59131",
+          "title": "[Fix] kernels: Register the SM103 mHC Sinkhorn kernel with register_op",
+          "merged_at": "2026-12-17T18:41:07Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/58908",
+          "title": "[Fix] Step5: preserve ring tags on rollback, validate MTP flags, and trim CI tests",
+          "merged_at": "2026-12-17T16:29:13Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/56180",
+          "title": "[Fix] deepseek-v4.1: Reduce peak memory in the Torch prefill indexer",
+          "merged_at": "2026-12-17T12:21:00Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/56577",
+          "title": "[Perf] [NVIDIA] mhc: Add SM103a TMA HC-mix and Sinkhorn decode kernel",
+          "merged_at": "2026-12-17T12:01:18Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/58660",
+          "title": "[Refactor] sglang-processor: Generalize render_request_with_images to render_request_with_media",
+          "merged_at": "2026-12-16T09:38:53Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/58596",
+          "title": "[Feat] flashinfer-autotune: Tune into a fresh managed v2 store when cache reuse is off",
+          "merged_at": "2026-12-17T07:25:53Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/58620",
+          "title": "[Fix] [NVIDIA] kimi-k3: Pick the MoE top-k format from the layer's resolved runner",
+          "merged_at": "2026-12-17T12:19:08Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/53199",
+          "title": "[Feat] megakernel: Register providers by device target",
+          "merged_at": "2026-12-17T12:35:10Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/56023",
+          "title": "[Perf] disaggregation: Add opt-in flag for non-blocking PD decode prealloc and admit",
+          "merged_at": "2026-12-17T12:24:51Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/50049",
+          "title": "[Perf] dspark: Write verify ids in place and fuse spec relay gather",
+          "merged_at": "2026-12-17T12:22:56Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/58264",
+          "title": "[Perf] [NVIDIA] muse-spark: Share one MegaMoE symmetric buffer across expert precisions",
+          "merged_at": "2026-12-17T12:20:10Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/53635",
+          "title": "[Fix] fla: Make KDA kernel launch decisions symbolic-shape safe",
+          "merged_at": "2026-12-17T12:09:26Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/54789",
+          "title": "[Feat] model/ergo: Add FlashInfer MXFP4 non-gated ReLU2 MoE runner",
+          "merged_at": "2026-12-17T11:32:24Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/54808",
+          "title": "[Perf] model/ergo: Add fused kernels, sequence-parallel prefill, and token caching",
+          "merged_at": "2026-12-17T11:32:19Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/54806",
+          "title": "[Feat] model/ergo: Add FlashInfer Prims-TS MoE backend",
+          "merged_at": "2026-12-17T11:15:12Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/55741",
+          "title": "[Fix] mem_cache: Avoid evicting the nearest Mamba state above a stateless fork",
+          "merged_at": "2026-12-17T11:15:08Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/52427",
+          "title": "[Feat] [NPU] deepseek-v4.1: Capture low-ratio sources and attention in the prefill graph",
+          "merged_at": "2026-12-17T11:11:14Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/58011",
+          "title": "[Fix] numa: Use resolved NUMA placement when binding workers",
+          "merged_at": "2026-12-17T11:09:15Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/58015",
+          "title": "[Feat] disaggregation: Allow the fake backend for prefill benchmarks",
+          "merged_at": "2026-12-17T11:08:33Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/55145",
+          "title": "[Fix] Diffusion: Keep auto residency consistent on cold Hub caches",
+          "merged_at": "2026-12-13T17:28:48Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/58617",
+          "title": "[Fix] multimodal: Build a PixtralProcessor for bare-tekken Mistral3 checkpoints",
+          "merged_at": "2026-12-17T10:58:50Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/59082",
+          "title": "[CI] permissions: Let the vendored FA4 maintainer start CI on his own PRs",
+          "merged_at": "2026-12-17T10:57:49Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/58976",
+          "title": "[Perf] openai: Cache ebnf and full_assistant_ebnf tool-call constraints",
+          "merged_at": "2026-12-17T10:01:41Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/54381",
+          "title": "[Refactor] dspark: Remove optimizations owned by the NVIDIA megakernel",
+          "merged_at": "2026-12-14T01:33:46Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/56110",
+          "title": "[CI] [PPU] ppu: Slim PPU CI scripts, add auto-run unit tests, and add Qwen3-30B-A3B MoE nightly workflow",
+          "merged_at": "2026-12-17T09:24:22Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/58950",
+          "title": "[Refactor] kernels: Share MoE and GroupNorm dispatch and EAGLE test fixtures",
+          "merged_at": "2026-12-17T09:24:04Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/59000",
+          "title": "[Doc] cookbook: Refresh SemiAnalysis AgentX launches with InferenceX main and 11 open PRs",
+          "merged_at": "2026-12-17T09:13:32Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/56119",
+          "title": "[Fix] quantization: pass hidden_size as size_k when permuting Marlin MoE w13_scales",
+          "merged_at": "2026-12-17T09:02:56Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/59062",
+          "title": "[Chore] live_update: Add code owners",
+          "merged_at": "2026-12-17T08:41:30Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/57385",
+          "title": "[Feat] search: Add Epochal native web search backend",
+          "merged_at": "2026-12-17T08:26:22Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/58584",
+          "title": "[Fix] moe: allow FlashInfer MegaMoE startup autotuning on EP subgroups",
+          "merged_at": "2026-12-17T08:13:35Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/51729",
+          "title": "[Feat] weight_cache: Implement load_diff: record_construction, export, check_install, install",
+          "merged_at": "2026-12-17T08:13:18Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/58525",
+          "title": "[Fix] deepseek-v4: Match fused compressor slots to live prefill rows",
+          "merged_at": "2026-12-17T08:08:16Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/56515",
+          "title": "[Feat] Live_update: Live update interface",
+          "merged_at": "2026-12-17T08:07:54Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/58344",
+          "title": "[Perf] [NVIDIA] qwen4: Port the SM120 single-request stack from the qwen4 branch",
+          "merged_at": "2026-12-16T13:08:58Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/57432",
+          "title": "[Fix] dflash: Skip aux graph capture for drafts that write sliding-window KV",
+          "merged_at": "2026-12-17T07:10:54Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/58583",
+          "title": "[Fix] tools: Restrict artifact loading and copy model files without a shell",
+          "merged_at": "2026-12-17T07:08:16Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/51629",
+          "title": "[Perf] [NVIDIA] flashinfer_megamoe: FlashInfer SM107 MegaMoE for W4A4 MXFP4, and decoder SWA bounded replay under DP attention",
+          "merged_at": "2026-12-17T05:25:45Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/47673",
+          "title": "[Feat] qwen4-exp: Add local and auto/manual remote Engram storage",
+          "merged_at": "2026-12-17T06:32:48Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/54913",
+          "title": "[Perf] [NPU] attention: Capture DeepSeek V4.1 DSpark verify metadata in NPUGraph",
+          "merged_at": "2026-12-17T06:19:38Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/57025",
+          "title": "[CI] [AMD] agentx: Sync nightly recipes with InferenceX main",
+          "merged_at": "2026-12-11T07:34:46Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/40970",
+          "title": "[Perf] glm47: Reduce full-assistant grammar overhead via batched masks, thinking fast path, and shared metadata",
+          "merged_at": "2026-12-17T05:58:43Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/56774",
+          "title": "[Doc] [Intel] cookbook: add validated BMG recipes for Llama-3.1-70B and Llama-3.3-70B",
+          "merged_at": "2026-12-17T05:58:20Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/47018",
+          "title": "[Perf] openai: Cache the serialized tool-call constraint across requests",
+          "merged_at": "2026-12-17T05:58:06Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/56775",
+          "title": "[Doc] [Intel] cookbook: Add Intel Arc B-Series (BMG) configs for EmbeddingGemma, ERNIE-4.5, GLM, GPT-OSS, Laguna-XS.2, and LLaDA-2.1",
+          "merged_at": "2026-12-17T05:56:22Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/56776",
+          "title": "[Doc] [Intel] cookbook: Add Intel Arc B-Series (BMG) configs for LiquidAI LFM2.5 and LFM3",
+          "merged_at": "2026-12-17T05:54:46Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/56777",
+          "title": "[Doc] [Intel] cookbook: Add Intel Arc B-Series (BMG) configs for IFM Jais-3, K2-Horizon, and IBM Granite-4.2",
+          "merged_at": "2026-12-17T05:53:41Z"
+        },
+        {
+          "url": "https://github.com/sgl-project/sglang/pull/56778",
+          "title": "[Doc] [Intel] cookbook: Add Intel Arc B-Series (BMG) configs for Ornith-1.0/1.5, Laguna-XS-2.1, and Ling-3.0-Tiny",
+          "merged_at": "2026-12-17T05:51:43Z"
+        }
+      ]
+    },
+    {
+      "source_group": "vllm-project/vllm",
+      "entry": "https://github.com/vllm-project/vllm",
+      "window": "2026-12-11T08:00:00+08:00/2026-12-18T08:00:00+08:00",
+      "method": "窗口 merged PR 查询，通用结果20/30/60上限；主要推理栈另查全窗口V4.1至多50项",
+      "result": "返回候选，按技术贡献筛选",
+      "candidates": [
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/63161",
+          "title": "[Bugfix][Frontend] Memoize parser-engine drop info across requests",
+          "merged_at": "2026-12-17T22:46:41Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/74613",
+          "title": "[ROCm][Ergo] Shard the residual stream by token across TP for large forwards",
+          "merged_at": "2026-12-17T17:09:45Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/60550",
+          "title": "[Bugfix][Frontend] Clean up failed online beam searches",
+          "merged_at": "2026-12-17T16:38:17Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/75264",
+          "title": "[Model] Nemotron Shortcut: declare the GDP conv state's parts for heterogeneous-TP KV transfer",
+          "merged_at": "2026-12-17T22:44:35Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/72761",
+          "title": "[Bugfix] Preserve MoE routed_experts in non-streaming online derenderer",
+          "merged_at": "2026-12-17T22:40:13Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/75218",
+          "title": "Fix/GitHub markdown image rendering",
+          "merged_at": "2026-12-17T22:39:46Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/74206",
+          "title": "[Test][Frontend] Cover Matryoshka embeddings with Base64 batches",
+          "merged_at": "2026-12-17T22:38:26Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/68446",
+          "title": "[Bugfix][Batch Invariance] Keep top logprobs independent of other requests' logprobs",
+          "merged_at": "2026-12-17T22:36:59Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/75374",
+          "title": "[Recipe][ROCm] Ergo MI355X AgentX: add the one-hour InferenceX results of #5737",
+          "merged_at": "2026-12-17T22:36:37Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/67367",
+          "title": "[ROCm][Perf][DSv4.1] Keep few-row gfx950 top-512 calls in one block up to 36K",
+          "merged_at": "2026-12-17T22:36:01Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/74627",
+          "title": "[Docs] Add Qwen3.5-4B and Qwen3-VL-8B-Instruct to batch invariance tested models",
+          "merged_at": "2026-12-17T22:35:49Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/74760",
+          "title": "[Perf][Frontend] Cache repeated label tokenization for Liquid d1",
+          "merged_at": "2026-12-17T22:33:29Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/68509",
+          "title": "[ROCm][gfx1250] Mistral-Large-4-1T-A52B-Quark-MXFP4 enablement ",
+          "merged_at": "2026-12-17T22:32:57Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/68960",
+          "title": "[CI][ROCm] Layer math in the float64 reference (T2 of #68016)",
+          "merged_at": "2026-12-17T22:32:05Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/75370",
+          "title": "[Recipe][ROCm] Ergo MI355X AgentX: image 601890f5, sharded prefill options, per-point retune",
+          "merged_at": "2026-12-17T22:13:36Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/69984",
+          "title": "[3/6][CI/Build][Docker] Restructure CUDA build stages around PyTorch and source pins",
+          "merged_at": "2026-12-17T22:12:21Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/71629",
+          "title": "[HiSparse][DBO] Support HiSparse with dual batch overlap",
+          "merged_at": "2026-12-17T21:40:55Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/74731",
+          "title": "[CI] Recover stale multi-node Docker networks and raise 2-node timeout",
+          "merged_at": "2026-12-17T21:07:53Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/72669",
+          "title": "[Doc] Contract for reload-safe models, layers and kernels",
+          "merged_at": "2026-12-17T20:51:43Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/74977",
+          "title": "[CI][Tests] Give ShardQ sequence-parallel tests a fixed KV cache size",
+          "merged_at": "2026-12-17T20:47:05Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/75266",
+          "title": "[Bugfix][Model] ZAYA: match the fused CCA projection in compressed-tensors checkpoints",
+          "merged_at": "2026-12-17T20:12:24Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/75090",
+          "title": "[ROCm][Ergo] Fused-EP prefill MoE with MXFP8 replicated shared expert and configurable FP8-KV prefill query limit",
+          "merged_at": "2026-12-17T20:12:10Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/68941",
+          "title": "[XPU] Enable HiSparse on XPU ",
+          "merged_at": "2026-12-17T20:10:41Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/74677",
+          "title": "[ROCm][Spec Decode] DFlash/DSpark draft fc column-parallel at TP > 1",
+          "merged_at": "2026-12-17T17:50:05Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/75343",
+          "title": "[ROCm][CI] Stub num_heads in the merged-cache sparse MLA test",
+          "merged_at": "2026-12-17T19:55:48Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/60843",
+          "title": "[Core] Add --kv-cache-host-pinned: host-pinned KV cache on integrated GPUs (GB10, Thor)",
+          "merged_at": "2026-12-17T19:12:25Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/74732",
+          "title": "[Metrics] Export CUDA graph step metrics to Prometheus by default",
+          "merged_at": "2026-12-17T18:50:45Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/75280",
+          "title": "[ROCm][CI] Lower the (MI300) PyTorch Compilation Passes timeout to 45 min",
+          "merged_at": "2026-12-17T18:22:35Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/74738",
+          "title": "[Perf][Quantization] Resolve Humming linear forward arguments once",
+          "merged_at": "2026-12-17T18:10:23Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/75298",
+          "title": "[Bugfix][MM] Compute the Qianfan-OCR hf_ppl on the single tile vLLM scores",
+          "merged_at": "2026-12-17T18:08:39Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/53073",
+          "title": "[Bugfix][KV Offload] Fix shared-region ownership and startup cleanup",
+          "merged_at": "2026-12-17T17:35:11Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/75221",
+          "title": "[CI][ROCm] Clean up once per file instead of after every test in model_executor",
+          "merged_at": "2026-12-17T17:58:49Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/70270",
+          "title": "[Bugfix][Multimodal] Reject text fallback matches that change special tokens",
+          "merged_at": "2026-12-17T11:28:25Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/74881",
+          "title": "[Perf][Spec Decode] Skip unreachable dynamic draft decode CUDA graphs",
+          "merged_at": "2026-12-17T17:52:35Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/75270",
+          "title": "[Bugfix][Model] Remove GPU<->CPU syncs in ERNIE-4.5-VL",
+          "merged_at": "2026-12-17T17:44:38Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/75284",
+          "title": "[ROCm][CI] Run the Muse Glimmer sandwich norm fusion test on MI355",
+          "merged_at": "2026-12-17T17:44:31Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/75172",
+          "title": "[Bugfix][KV Offload] Drop a released plan's queued promotions",
+          "merged_at": "2026-12-17T17:38:52Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/75262",
+          "title": "[Bugfix][KV Offload] Preserve replacement chunks on request invalidation",
+          "merged_at": "2026-12-17T17:37:41Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/73815",
+          "title": "[Bugfix][Model] Construct audio and FOPE layers under no_init_weights",
+          "merged_at": "2026-12-17T17:27:12Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/69444",
+          "title": "[Core][Inkling2] Back only readable conv history in the KV cache",
+          "merged_at": "2026-12-17T17:16:11Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/71381",
+          "title": "[Bugfix][Responses] Accept MCP tools without a description",
+          "merged_at": "2026-12-17T16:36:33Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/64991",
+          "title": "[Bugfix][Core] Abort requests still running at the --shutdown-timeout drain deadline",
+          "merged_at": "2026-12-17T16:35:25Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/71838",
+          "title": "[Bugfix] Keep the model-info cache per platform",
+          "merged_at": "2026-12-17T16:35:18Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/73844",
+          "title": "[Bugfix][CI][Rust Frontend] Fix flaky remote_llm_http_routes_match_local",
+          "merged_at": "2026-12-14T03:32:13Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/72499",
+          "title": "[Rust Frontend] Test how GrpcLlm maps worker errors to HTTP",
+          "merged_at": "2026-12-16T06:52:10Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/69846",
+          "title": "[Security] Harden decoded image size checks",
+          "merged_at": "2026-12-17T16:23:47Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/69966",
+          "title": "[Security] Add a deadline for online pooling preprocessing",
+          "merged_at": "2026-12-17T16:18:28Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/75287",
+          "title": "[Bugfix][CI] Fix CPU-Qwen4Exp Model Tests",
+          "merged_at": "2026-12-17T16:11:19Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/75084",
+          "title": "[Core] Send new requests' block IDs to workers as int32 arrays",
+          "merged_at": "2026-12-17T15:55:25Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/73611",
+          "title": "[Perf][KV Offload] Index evictable chunks in CPU ARC policy to eliminate O(N) eviction scans",
+          "merged_at": "2026-12-17T15:54:36Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/75226",
+          "title": "[Refactor][PCP] Keep sampling metadata on the global batch",
+          "merged_at": "2026-12-17T11:55:55Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/74811",
+          "title": "[Refacor] MR v2 and dead tests clean up",
+          "merged_at": "2026-12-17T15:14:11Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/75203",
+          "title": "[Rust Frontend] Score `/generative_scoring` labels by ID without top-k `logprobs`",
+          "merged_at": "2026-12-17T15:11:13Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/75206",
+          "title": "[Rust Frontend] Export `MooncakePullConnector` transfer metrics",
+          "merged_at": "2026-12-17T15:10:16Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/75205",
+          "title": "[Rust Frontend] List developer-message tools in the Qwen4 prompt",
+          "merged_at": "2026-12-17T15:08:54Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/75202",
+          "title": "[Rust Frontend] Kimi K3: omit null `parameters` from the tool declaration",
+          "merged_at": "2026-12-17T15:07:50Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/75204",
+          "title": "[Rust Frontend] Accept `agent_message` input items in the Responses API",
+          "merged_at": "2026-12-17T15:07:22Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/59492",
+          "title": "[Feature][Kernel] Enable triton autotuning for config reliant kernels",
+          "merged_at": "2026-12-17T15:04:19Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/74241",
+          "title": "[Bugfix][MoE] Match DeepGEMM workspace sizing to Triton fallback dispatch",
+          "merged_at": "2026-12-17T14:53:54Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/vllm/pull/72050",
+          "title": "[Bugfix][LoRA] Fix expert selection for uneven MoE partitions",
+          "merged_at": "2026-12-17T14:18:10Z"
+        }
+      ]
+    },
+    {
+      "source_group": "NVIDIA/TensorRT-LLM",
+      "entry": "https://github.com/NVIDIA/TensorRT-LLM",
+      "window": "2026-12-11T08:00:00+08:00/2026-12-18T08:00:00+08:00",
+      "method": "窗口 merged PR 查询，通用结果20/30/60上限；主要推理栈另查全窗口V4.1至多50项",
+      "result": "返回候选，按技术贡献筛选",
+      "candidates": [
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23837",
+          "title": "[TRTLLMINF-342][infra] Move release wheel builds from L0_Test to Build",
+          "merged_at": "2026-12-17T23:08:39Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/24188",
+          "title": "[None][perf] modeling_v2 deepseek_v41 sm_120: MoE decode ops at 1..128 rows",
+          "merged_at": "2026-12-17T22:35:39Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23407",
+          "title": "[#23406][fix] Guard legacy GptOssConfig rope_scaling_factor mapping for HF transformers>=5",
+          "merged_at": "2026-12-17T21:15:39Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23401",
+          "title": "[TRTLLM-17473][infra] Bind Artifactory credentials around the guardwords scan",
+          "merged_at": "2026-12-17T19:25:19Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23849",
+          "title": "[None][feat] MoT shared attention enablement for DeCo-Attention via key ordering",
+          "merged_at": "2026-12-17T17:57:40Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/24063",
+          "title": "[None][fix] Apply forced acceptance only to real speculative drafts",
+          "merged_at": "2026-12-17T17:25:38Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/24234",
+          "title": "[https://nvbugs/7252403][fix] Synchronize PDL dependency and block reduction in FP4 global scale kernel",
+          "merged_at": "2026-12-17T16:48:44Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/24207",
+          "title": "[https://nvbugs/7259053][fix] Restrict Kimi K3.1 SM103 attention unit tests to on_sm(103)",
+          "merged_at": "2026-12-17T16:36:38Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23909",
+          "title": "[None][perf] CSA2 SM103: add candidate-bucketed TopK and sparse paged MQA logits kernels",
+          "merged_at": "2026-12-17T15:46:50Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/24185",
+          "title": "[None][doc] Update CI GPU selection priority and Blossom pool capacity notes",
+          "merged_at": "2026-12-17T15:46:49Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/19518",
+          "title": "[https://nvbugs/6705470][feat] Extend Fused GeMM+AllReduce support into VisualGen, Add FP8 BlockScales variant",
+          "merged_at": "2026-12-17T15:09:39Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23773",
+          "title": "[None][test] Route Modeling V2 large op cells to post-merge via post_merge marker",
+          "merged_at": "2026-12-17T14:16:38Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/24165",
+          "title": "[https://nvbugs/7077099][fix] Parse Qwen3 wrapped tool calls using JSON boundaries",
+          "merged_at": "2026-12-17T12:06:38Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/24163",
+          "title": "[TRTLLM-18844][feat] Add lock-free C++20 ring bridge and _direct_ring nanobind submodule",
+          "merged_at": "2026-12-17T11:49:41Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/24060",
+          "title": "[TRTLLM-18792][feat] Add standalone gRPC disaggregated handoff codec",
+          "merged_at": "2026-12-17T11:01:44Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/22416",
+          "title": "[None][feat] Mooncake safe shared-pool reuse and asynchronous loading",
+          "merged_at": "2026-12-17T11:01:44Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/24064",
+          "title": "[None][feat] Support model-managed draft caches and context-only DSpark prefill",
+          "merged_at": "2026-12-17T10:53:39Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/24221",
+          "title": "[TRTLLM-18082][feat] Inkling 2: CUDA graphs, the overlap scheduler and model defaults",
+          "merged_at": "2026-12-17T09:56:40Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23304",
+          "title": "[None][perf] Engram & EP2 P2P: add SM103 256-bit Grace C2C UVA gather, 1-ahead prefetch and zero-copy NVLink-5 P2P",
+          "merged_at": "2026-12-17T09:51:38Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/24220",
+          "title": "[TRTLLM-18083][feat] Inkling 2: chunked prefill",
+          "merged_at": "2026-12-17T09:41:34Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/24219",
+          "title": "[TRTLLM-18089][perf] Inkling 2: MXFP8 experts on block-scaled MMAs",
+          "merged_at": "2026-12-17T09:30:48Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/24213",
+          "title": "[TRTLLM-18813][feat] Inkling 2: honor the request-level reasoning_effort",
+          "merged_at": "2026-12-17T08:50:56Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23868",
+          "title": "[None][infra] Upgrade NIXL to v1.6.0",
+          "merged_at": "2026-12-17T08:37:39Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23579",
+          "title": "[None][infra] Move remaining sampler and sampling CI tests to cheaper GPUs",
+          "merged_at": "2026-12-17T08:26:37Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/24126",
+          "title": "[None][infra] enable full CBTS for all PR authors",
+          "merged_at": "2026-12-17T08:26:37Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/24202",
+          "title": "[None][test] Waive 1 failed cases for main in QA CI",
+          "merged_at": "2026-12-17T08:04:40Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/24149",
+          "title": "[None][fix] Fix PEP 517 editable install proto generation missing grpcio-tools in build isolation",
+          "merged_at": "2026-12-17T06:41:38Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/24194",
+          "title": "[None][fix] Check MPI world size for MiniMax M3.1 Flash TP8 and DEP8 tests",
+          "merged_at": "2026-12-17T06:33:37Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23924",
+          "title": "[None][test] Move selected Qwen, GPT-OSS and GLM model tests out of pre-merge",
+          "merged_at": "2026-12-17T06:19:38Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23835",
+          "title": "[None][test] Reduce VisualGen pre-merge CI time via worker-pool reuse, 2-GPU sharding, and right-sizing",
+          "merged_at": "2026-12-17T05:47:40Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/24152",
+          "title": "[None][test] Freeze pre-test GC objects in KV cache manager unit tests to avoid full-heap GC scans",
+          "merged_at": "2026-12-17T05:41:37Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/24154",
+          "title": "[None][test] Amortize engines and trim redundant matrices across Runtime/LLMAPI unit tests",
+          "merged_at": "2026-12-17T05:41:37Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/24177",
+          "title": "[https://nvbugs/7256612][fix] Point MoE guide kernel build link to existing docs",
+          "merged_at": "2026-12-17T04:56:15Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/24024",
+          "title": "[None][test] Move Kimi K3 kernel tests and Mistral Large 4 FP8 sweeps to post-merge",
+          "merged_at": "2026-12-17T04:47:37Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23658",
+          "title": "[None][perf] CSA2 SM103: add exact-softmax Sparse MLA decode and context kernels",
+          "merged_at": "2026-12-17T04:18:39Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23891",
+          "title": "[None][feat] DFlash: serve drafts narrower than the target",
+          "merged_at": "2026-12-17T03:16:40Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23839",
+          "title": "[TRTLLM-18391][test] Test the vocabulary-shard target logprobs dispatch and the greedy tie-break",
+          "merged_at": "2026-12-17T02:04:16Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/24183",
+          "title": "[None][doc] Update MoE Perf Dashboard data to 1.4.0rc7",
+          "merged_at": "2026-12-17T02:33:39Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/24168",
+          "title": "[None][infra] Restore GH200 stages after CI queues eased",
+          "merged_at": "2026-12-17T02:14:41Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23036",
+          "title": "[https://nvbugs/6858509][fix] Fail only the media request on workers without a multimodal encoder",
+          "merged_at": "2026-12-17T02:07:39Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23806",
+          "title": "[None][feat] DeepSeek-V4.1: add opt-in CEP2 modeling_v2 context target",
+          "merged_at": "2026-12-17T02:02:38Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/22831",
+          "title": "[#20141][fix] Share one video frame plan between the loader and the model processor",
+          "merged_at": "2026-12-17T01:06:39Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23510",
+          "title": "[None][feat] DeepSeek-V4/V4.1 RL support: deterministic mhc_pre_mapping and allow_partial_loading",
+          "merged_at": "2026-12-17T00:50:37Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23680",
+          "title": "[None][fix] Adjust VisualGen LPIPS thresholds and prune dynamic quant tests",
+          "merged_at": "2026-12-17T00:44:38Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23069",
+          "title": "[#23066][perf] Reuse the next image and video positions in Qwen-VL mRoPE preprocessing",
+          "merged_at": "2026-12-16T22:52:39Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/20707",
+          "title": "[None][chore] VisualGen: windowed paged K/V cache for causal video rollouts",
+          "merged_at": "2026-12-16T22:18:41Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23807",
+          "title": "[TRTLLM-17818][perf] Massive merge back of Kimi K3.1 Pro GB300 MXFP4 + NVFP4 perf optimizations",
+          "merged_at": "2026-12-16T22:10:39Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23034",
+          "title": "[#23029][fix] Use group-local roots for TorchDist subgroup collectives",
+          "merged_at": "2026-12-16T22:10:39Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/24167",
+          "title": "[https://nvbugs/6718694][fix] Require GitPython 3.2.1 and Uvicorn 0.41.0 or newer",
+          "merged_at": "2026-12-16T21:47:38Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/24099",
+          "title": "[None][chore] Assign shared ownership of serving schemas to Maxim Gluhovskoi and the usage telemetry team",
+          "merged_at": "2026-12-16T18:59:44Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23963",
+          "title": "[None][feat] MiniMax-H3: Ulysses peer write on SM103/SM107 and across hosts; Rubin H3 kernels",
+          "merged_at": "2026-12-16T18:49:38Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/22483",
+          "title": "[None][feat] Mooncake store chain mode: GPU -> host tier -> pool (2/2)",
+          "merged_at": "2026-12-16T18:42:27Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23750",
+          "title": "[None][feat] separate Q/KV length, grouped K/V heads, and cross-attention routing for DeCo-Attention",
+          "merged_at": "2026-12-13T13:43:38Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/24100",
+          "title": "[None][fix] WinoVAE: portable spatial Winograd compiles on Hopper",
+          "merged_at": "2026-12-16T17:50:09Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/22921",
+          "title": "[None][perf] Reduce local workspace for large SM107 MegaMoE prefill buckets",
+          "merged_at": "2026-12-16T17:31:38Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/24056",
+          "title": "[TRTLLM-18794][feat] Allow remote gRPC disagg in serve/, harden auth key checks, and redact public outputs",
+          "merged_at": "2026-12-16T17:05:41Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/24007",
+          "title": "[None][chore] Remove PrimTS and VisualGen WorkTileInfo workarounds",
+          "merged_at": "2026-12-16T16:26:41Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23882",
+          "title": "[TRTLLMINF-686][infra] Upload phase timelines for K8s GPU stages",
+          "merged_at": "2026-12-16T15:57:38Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23982",
+          "title": "[#23978][fix] Use int64 row offsets in the fused GDN gating kernel",
+          "merged_at": "2026-12-16T15:45:39Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/23948",
+          "title": "[TRTLLM-18733][perf] Reduce recurrent-state host overhead and route per-step uploads through CopyPlan",
+          "merged_at": "2026-12-16T15:12:41Z"
+        }
+      ]
+    },
+    {
+      "source_group": "NVIDIA/TransformerEngine",
+      "entry": "https://github.com/NVIDIA/TransformerEngine",
+      "window": "2026-12-11T08:00:00+08:00/2026-12-18T08:00:00+08:00",
+      "method": "窗口 merged PR 查询，通用结果20/30/60上限；主要推理栈另查全窗口V4.1至多50项",
+      "result": "返回候选，按技术贡献筛选",
+      "candidates": [
+        {
+          "url": "https://github.com/NVIDIA/TransformerEngine/pull/4144",
+          "title": "Update list of CI users",
+          "merged_at": "2026-12-17T22:11:33Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TransformerEngine/pull/4133",
+          "title": "[Common] Use cutlass.AddressSpace in the CuTeDSL kernels",
+          "merged_at": "2026-12-17T22:11:03Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TransformerEngine/pull/4101",
+          "title": "[PyTorch] Write distributed-weight grouped wgrads directly into grad_buffer()",
+          "merged_at": "2026-12-17T21:19:43Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TransformerEngine/pull/4057",
+          "title": "[Common] Ensure a CUDA context before driver calls on RTC kernels",
+          "merged_at": "2026-12-16T22:02:42Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TransformerEngine/pull/4129",
+          "title": "Fix incorrect dgrad with LayerNormLinear + TP",
+          "merged_at": "2026-12-17T17:51:00Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TransformerEngine/pull/4044",
+          "title": "[PyTorch] Ensure freqs, cu_seqlens, and start_positions are contiguous in FusedRoPEFunc",
+          "merged_at": "2026-12-17T15:53:10Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TransformerEngine/pull/4063",
+          "title": "[PyTorch] Fix dK/dV reduction in CP P2P backward with FP8",
+          "merged_at": "2026-12-17T08:52:06Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TransformerEngine/pull/4056",
+          "title": "[PyT] Skip FA2 for packed THD CP AG",
+          "merged_at": "2026-12-16T17:36:51Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TransformerEngine/pull/4060",
+          "title": "[PyTorch][Common] Sync the MXFP8 Userbuffers wgrad all-gather with its buffer copy",
+          "merged_at": "2026-12-16T13:22:10Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TransformerEngine/pull/4067",
+          "title": "Grad fan-in feature support via input passthrough autograd",
+          "merged_at": "2026-12-16T07:53:24Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TransformerEngine/pull/4068",
+          "title": "[PyTorch] Find the cross entropy argmax with a per-lane compare chain",
+          "merged_at": "2026-12-16T04:03:41Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TransformerEngine/pull/4038",
+          "title": "[Common] Dispatch non-FP8 gated activation forward to vectorized pointwise kernel",
+          "merged_at": "2026-12-16T02:51:26Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TransformerEngine/pull/3558",
+          "title": "[Common] Enable EP with FP32/FP16 payload dtypes",
+          "merged_at": "2026-12-16T01:34:05Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TransformerEngine/pull/4022",
+          "title": "[PyTorch] Skip the unused FC1 bias gradient in quantized LayerNormMLP backward",
+          "merged_at": "2026-12-16T00:17:56Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TransformerEngine/pull/4031",
+          "title": "[PyTorch] Fix device conversion for grouped parameters",
+          "merged_at": "2026-12-15T23:46:44Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TransformerEngine/pull/3853",
+          "title": "[Common] Add a register-resident CuTeDSL kernel for gated MXFP8 activations",
+          "merged_at": "2026-12-15T22:50:12Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TransformerEngine/pull/4111",
+          "title": "Bump Megatron-FSDP test pin for TE 3.0 compatibility",
+          "merged_at": "2026-12-15T21:17:21Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TransformerEngine/pull/3824",
+          "title": "[PyTorch] Support custom quantized tensors in GroupedLinear and fix reference MXFP4",
+          "merged_at": "2026-12-15T13:48:21Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TransformerEngine/pull/4024",
+          "title": "[PyTorch] Do not request columnwise usage of a distributed weight in forward",
+          "merged_at": "2026-12-15T07:13:07Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TransformerEngine/pull/4091",
+          "title": "[PyTorch] Key delayed scaling autocast state on its amax and scale algorithms",
+          "merged_at": "2026-12-15T07:13:27Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TransformerEngine/pull/4105",
+          "title": "[JAX] Output MoE router gate logits directly in fp32",
+          "merged_at": "2026-12-14T22:45:26Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TransformerEngine/pull/4077",
+          "title": "[JAX] Return tuple out_shardings from FusedMoEAuxLossFwdPrimitive.partition",
+          "merged_at": "2026-12-14T21:35:51Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TransformerEngine/pull/3906",
+          "title": "[Common][PyTorch] Add FusedMoE with EP dispatch/combine and GEMM overlap",
+          "merged_at": "2026-12-14T20:00:48Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TransformerEngine/pull/4071",
+          "title": "[PyTorch][common] Support row-scaled NVFP4 in te.ops.GroupedLinear",
+          "merged_at": "2026-12-12T00:41:19Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TransformerEngine/pull/3527",
+          "title": "[All] Test head_dim 512 cuDNN attention and require cuDNN frontend 1.35.0",
+          "merged_at": "2026-12-11T21:31:27Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TransformerEngine/pull/4078",
+          "title": "[PyTorch] Resolve default split_alignment in BF16 grouped MLP fusion",
+          "merged_at": "2026-12-11T20:10:32Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TransformerEngine/pull/3953",
+          "title": "[PyTorch] Replace the extension DType with the Python enum",
+          "merged_at": "2026-12-11T19:13:15Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TransformerEngine/pull/3947",
+          "title": "[Common][EP] Add per-kernel EP SM config and leave unset budgets to NCCL EP",
+          "merged_at": "2026-12-11T07:09:55Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TransformerEngine/pull/4051",
+          "title": "Allow external nccl_device/ headers in NCCL EP wheel check",
+          "merged_at": "2026-12-11T01:12:44Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TransformerEngine/pull/3925",
+          "title": "[Common] Run grouped GEMMs with host alpha/beta for optimal epilogues",
+          "merged_at": "2026-12-11T01:11:26Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TransformerEngine/pull/3580",
+          "title": "[JAX] Use target-based loss in collective GEMM gradient tests",
+          "merged_at": "2026-12-11T01:09:57Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TransformerEngine/pull/3700",
+          "title": "[Common][Attention][cuDNN] Restore bucketed attention plan reuse",
+          "merged_at": "2026-12-11T00:25:21Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/TransformerEngine/pull/3712",
+          "title": "[JAX] Exposing cuDNN Indexer, Compressor, and DSA Kernels",
+          "merged_at": "2026-12-11T00:25:01Z"
+        }
+      ]
+    },
+    {
+      "source_group": "NVIDIA/Megatron-LM",
+      "entry": "https://github.com/NVIDIA/Megatron-LM",
+      "window": "2026-12-11T08:00:00+08:00/2026-12-18T08:00:00+08:00",
+      "method": "窗口 merged PR 查询，通用结果20/30/60上限；主要推理栈另查全窗口V4.1至多50项",
+      "result": "返回候选，按技术贡献筛选",
+      "candidates": [
+        {
+          "url": "https://github.com/NVIDIA/Megatron-LM/pull/10504",
+          "title": "[Bridge] Allow CP > 1 on Gemma 4 dense models through TE attention",
+          "merged_at": "2026-12-17T19:38:44Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Megatron-LM/pull/10759",
+          "title": "fix(gdn): isolate torch._dynamo cache in GDN tests and order THD padding collectives",
+          "merged_at": "2026-12-17T19:11:31Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Megatron-LM/pull/10824",
+          "title": "beep boop 🤖: Bumping Megatron Core to v0.21.1",
+          "merged_at": "2026-12-17T18:52:09Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Megatron-LM/pull/10823",
+          "title": "[core_r0.21.0] Backport #9631 (torch.jit.script on PyTorch < 2.2), revert version bump",
+          "merged_at": "2026-12-17T18:49:38Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Megatron-LM/pull/10821",
+          "title": "beep boop 🤖: Bumping Megatron Core to v0.21.1",
+          "merged_at": "2026-12-17T18:10:06Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Megatron-LM/pull/10746",
+          "title": "[bridge] Rename Gemma3LanguageModelEmbedding to Gemma4LanguageModelEmbedding",
+          "merged_at": "2026-12-17T11:52:58Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Megatron-LM/pull/10313",
+          "title": "Restore ModelOpt state through ModelOpt's checkpoint hooks",
+          "merged_at": "2026-12-15T13:25:26Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Megatron-LM/pull/10752",
+          "title": "fix(ci): request ephemeral runners of the current attempt on re-runs",
+          "merged_at": "2026-12-17T10:14:47Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Megatron-LM/pull/9521",
+          "title": "Add an option to dispatch DDP param all-gathers in forward order",
+          "merged_at": "2026-12-17T10:14:47Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Megatron-LM/pull/10729",
+          "title": "feat(bridge): add xiaomi-mimo V2.6 Flash RL text model support",
+          "merged_at": "2026-12-17T05:15:34Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Megatron-LM/pull/10496",
+          "title": "Fix spawn timeouts in test_preprocess_parallelism",
+          "merged_at": "2026-12-16T22:19:03Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Megatron-LM/pull/9721",
+          "title": "Use FlashInfer TRTLLM routed MoE for tanh-clamped MXFP8 inference",
+          "merged_at": "2026-12-16T17:00:44Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Megatron-LM/pull/10423",
+          "title": "[MFSDP v2] Give each mesh axis its own symmetric-memory barrier channel",
+          "merged_at": "2026-12-16T16:01:33Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Megatron-LM/pull/10514",
+          "title": "[Bridge] Sync ModelOpt quantized export with Megatron-Bridge and port its unit tests",
+          "merged_at": "2026-12-16T15:49:38Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Megatron-LM/pull/10512",
+          "title": "[Bridge] Export unclamped KV-cache scales and GGML / IQ weights through megatron.bridge",
+          "merged_at": "2026-12-16T15:49:38Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Megatron-LM/pull/8841",
+          "title": "Fused kernels for shortcut MoE wide residual layernorm ",
+          "merged_at": "2026-12-16T06:08:59Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Megatron-LM/pull/9765",
+          "title": "[PEFT 1] Add native LoRA modules and training integration",
+          "merged_at": "2026-12-16T12:25:23Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Megatron-LM/pull/10391",
+          "title": "Keep MFSDP sharded gradients in the optimizer layout",
+          "merged_at": "2026-12-16T11:58:33Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Megatron-LM/pull/10739",
+          "title": "perf(gtp): unify ordinary RS dispatch on rs_stream and record rs_event at issue time",
+          "merged_at": "2026-12-16T10:42:32Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Megatron-LM/pull/10580",
+          "title": "[Bridge] Export MLA KV-cache scales, and test GLM-5, GLM-5.3-Flash and DeepSeek-V4 quantized export",
+          "merged_at": "2026-12-16T10:42:32Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Megatron-LM/pull/10730",
+          "title": "Drop the MFSDP Muon entry from the kernel determinism manifest",
+          "merged_at": "2026-12-16T08:10:21Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Megatron-LM/pull/10616",
+          "title": "[recipes] Move bridge recipes into their model variant folders",
+          "merged_at": "2026-12-16T07:28:33Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Megatron-LM/pull/10475",
+          "title": "fix(bridge): preserve model TP process group on Gemma 4 MoE embedding",
+          "merged_at": "2026-12-16T06:29:01Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Megatron-LM/pull/10023",
+          "title": "fix(gdn): align convolution buffers in fused backward",
+          "merged_at": "2026-12-16T05:01:36Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Megatron-LM/pull/10464",
+          "title": "fix(flextron): count expert-bias tokens before token dropping",
+          "merged_at": "2026-12-16T04:52:16Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Megatron-LM/pull/10715",
+          "title": "[Inference] Fix MTP commit graph capture across inference mode",
+          "merged_at": "2026-12-16T02:59:57Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Megatron-LM/pull/4943",
+          "title": "[test] Megatron-FSDP coverage for grouped hybrid EP overlap (3/4 of #4798)",
+          "merged_at": "2026-12-16T02:59:47Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Megatron-LM/pull/10742",
+          "title": "test: quarantine preprocessing parallelism timeouts in dev",
+          "merged_at": "2026-12-16T02:05:53Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Megatron-LM/pull/10734",
+          "title": "docs: make Megatron Core 0.21.0 the default guide on core_r0.21.0",
+          "merged_at": "2026-12-15T23:44:04Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Megatron-LM/pull/9340",
+          "title": "Support canonical cuDNN grouped MLP with GTP and Megatron FSDP",
+          "merged_at": "2026-12-15T23:10:38Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Megatron-LM/pull/10728",
+          "title": "ci: split Bridge tests from the general H100 bucket",
+          "merged_at": "2026-12-15T23:10:00Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Megatron-LM/pull/10430",
+          "title": "[recipes] Add Muse Spark Open native pretraining recipes",
+          "merged_at": "2026-12-15T23:09:20Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Megatron-LM/pull/9512",
+          "title": "fix integrity verification performance",
+          "merged_at": "2026-12-15T23:08:57Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Megatron-LM/pull/9336",
+          "title": "Shard the cross-stage embedding-gradient all-reduce with the distributed optimizer",
+          "merged_at": "2026-12-15T23:09:08Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Megatron-LM/pull/7917",
+          "title": "Add batch-invariant GDN and GDP training and inference",
+          "merged_at": "2026-12-15T23:08:42Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Megatron-LM/pull/10304",
+          "title": "Set the data-distribution groups of inference process-group collections",
+          "merged_at": "2026-12-15T23:08:28Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Megatron-LM/pull/10386",
+          "title": "fix(bridge): export the ModelOpt query quantizer from Megatron models",
+          "merged_at": "2026-12-15T23:08:12Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Megatron-LM/pull/10255",
+          "title": "Train DiffusionGemma in one recompute-safe pass and softcap its logits in FP32",
+          "merged_at": "2026-12-15T22:42:37Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Megatron-LM/pull/10351",
+          "title": "[Qwen3-VL] Handle empty/text-only vision inputs in Qwen3VLModel and Qwen3VLVisionModel",
+          "merged_at": "2026-12-15T18:27:18Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Megatron-LM/pull/10249",
+          "title": "Add source and Megatron weight dtype modes for HF export",
+          "merged_at": "2026-12-15T18:26:43Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Megatron-LM/pull/10571",
+          "title": "refactor(gtp): unify weight all-gather dispatch on ag_stream across eager and CUDA graphs",
+          "merged_at": "2026-12-15T18:26:59Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Megatron-LM/pull/9714",
+          "title": "Add tuned-table entries for the CSA output-RoPE reconstruction kernel",
+          "merged_at": "2026-12-15T18:27:33Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Megatron-LM/pull/8589",
+          "title": "Add page-contiguous copy to the MoE paged stash",
+          "merged_at": "2026-12-15T18:26:28Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Megatron-LM/pull/9829",
+          "title": "TE 3.0 forward compatibility changes",
+          "merged_at": "2026-12-15T18:02:47Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Megatron-LM/pull/10599",
+          "title": "test: quarantine recurring scheduler and FSDP flakes in dev",
+          "merged_at": "2026-12-15T18:02:09Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Megatron-LM/pull/7227",
+          "title": "Fix MFSDP v2 shared gradient norms",
+          "merged_at": "2026-12-15T13:25:26Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Megatron-LM/pull/10610",
+          "title": "docs: warn about unsafe checkpoint conversion (core_r0.21.0)",
+          "merged_at": "2026-12-15T05:33:13Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Megatron-LM/pull/10474",
+          "title": "fix(bridge): forward vp_stage in gemma4_moe_layer_spec",
+          "merged_at": "2026-12-15T00:18:33Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Megatron-LM/pull/9425",
+          "title": "Distributed optimizer: one FP32 main-grad conversion per bucket shard",
+          "merged_at": "2026-12-15T00:20:02Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Megatron-LM/pull/10253",
+          "title": "Bound the MoE row loops by the rows in use, not the buffer height",
+          "merged_at": "2026-12-15T00:19:35Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Megatron-LM/pull/10499",
+          "title": "test: allow FP32 rounding in Inkling2 loop gradient comparison",
+          "merged_at": "2026-12-15T00:19:18Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Megatron-LM/pull/10265",
+          "title": "Parse engine-service args in inference mode",
+          "merged_at": "2026-12-15T00:19:04Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Megatron-LM/pull/10322",
+          "title": "fix(te): let TEFusedMLP use the spec's TE activation op",
+          "merged_at": "2026-12-14T21:05:24Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Megatron-LM/pull/10592",
+          "title": "ci: warn when a human posts /ok to test",
+          "merged_at": "2026-12-14T21:05:50Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Megatron-LM/pull/9050",
+          "title": "Use global layer indices in fsdp_dtensor checkpoint keys",
+          "merged_at": "2026-12-14T21:05:08Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Megatron-LM/pull/10364",
+          "title": "[inference] Compact async-scheduled logits without allocating",
+          "merged_at": "2026-12-14T21:04:50Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Megatron-LM/pull/10497",
+          "title": "[Bridge] Port LinearForLastLayer into shared common layers",
+          "merged_at": "2026-12-14T21:04:37Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Megatron-LM/pull/10368",
+          "title": "[inference] Admit host token IDs without synchronizing the device",
+          "merged_at": "2026-12-14T21:04:18Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Megatron-LM/pull/9551",
+          "title": "Save RNG state per data-parallel rank",
+          "merged_at": "2026-12-14T20:52:50Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Megatron-LM/pull/10388",
+          "title": "[inference] Match training's SwiGLU in the batch-invariant MoE kernels",
+          "merged_at": "2026-12-14T19:57:59Z"
+        }
+      ]
+    },
+    {
+      "source_group": "radixark/miles",
+      "entry": "https://github.com/radixark/miles",
+      "window": "2026-12-11T08:00:00+08:00/2026-12-18T08:00:00+08:00",
+      "method": "窗口 merged PR 查询，通用结果20/30/60上限；主要推理栈另查全窗口V4.1至多50项",
+      "result": "返回候选，按技术贡献筛选",
+      "candidates": [
+        {
+          "url": "https://github.com/radixark/miles/pull/5465",
+          "title": "[TPU] Bump sglang-torchtpu to 60c77e1eea for BF16 expert loading",
+          "merged_at": "2026-12-17T21:59:37Z"
+        },
+        {
+          "url": "https://github.com/radixark/miles/pull/5451",
+          "title": "feat(megatron): tile the MTP loss where Megatron has no linear CE kernel",
+          "merged_at": "2026-12-17T19:04:15Z"
+        },
+        {
+          "url": "https://github.com/radixark/miles/pull/5449",
+          "title": "Preinstall S3 and GCS checkpoint upload dependencies in training images",
+          "merged_at": "2026-12-17T21:43:25Z"
+        },
+        {
+          "url": "https://github.com/radixark/miles/pull/5448",
+          "title": "ci: reject slash-lint commands that predate the PR head",
+          "merged_at": "2026-12-17T21:19:26Z"
+        },
+        {
+          "url": "https://github.com/radixark/miles/pull/5444",
+          "title": "[TPU] Share packed delta-rule training across GDN and KDA",
+          "merged_at": "2026-12-17T23:23:02Z"
+        },
+        {
+          "url": "https://github.com/radixark/miles/pull/5443",
+          "title": "[TPU] Share packed attention between TorchTitan training and true on-policy execution",
+          "merged_at": "2026-12-17T22:39:58Z"
+        },
+        {
+          "url": "https://github.com/radixark/miles/pull/5436",
+          "title": "Add authentication and route isolation to the session server",
+          "merged_at": "2026-12-17T19:10:30Z"
+        },
+        {
+          "url": "https://github.com/radixark/miles/pull/5435",
+          "title": "Remove Megatron checkpoint retention from launch scripts",
+          "merged_at": "2026-12-17T06:49:41Z"
+        },
+        {
+          "url": "https://github.com/radixark/miles/pull/5433",
+          "title": "Let checkpoint resume tune S3 download concurrency",
+          "merged_at": "2026-12-17T06:49:17Z"
+        },
+        {
+          "url": "https://github.com/radixark/miles/pull/5432",
+          "title": "test(train): seed _make_args from parser_defaults",
+          "merged_at": "2026-12-17T00:39:44Z"
+        },
+        {
+          "url": "https://github.com/radixark/miles/pull/5431",
+          "title": "fix(tpu-sync): declare supports_sender_failover = False",
+          "merged_at": "2026-12-17T03:59:03Z"
+        },
+        {
+          "url": "https://github.com/radixark/miles/pull/5430",
+          "title": "Fix checkpoint init fixtures for per-node HF loading",
+          "merged_at": "2026-12-16T23:19:01Z"
+        },
+        {
+          "url": "https://github.com/radixark/miles/pull/5421",
+          "title": "ci: verify the CI App key migration to protected environments",
+          "merged_at": "2026-12-17T04:42:04Z"
+        },
+        {
+          "url": "https://github.com/radixark/miles/pull/5415",
+          "title": "fix(ergo): sum dispatch backward rows per token in fixed order",
+          "merged_at": "2026-12-16T17:26:57Z"
+        },
+        {
+          "url": "https://github.com/radixark/miles/pull/5409",
+          "title": "fix(torch_native): forward weight_updater.pop_metrics() to perf logs",
+          "merged_at": "2026-12-17T04:24:39Z"
+        },
+        {
+          "url": "https://github.com/radixark/miles/pull/5404",
+          "title": "ci: scope workflow credentials and pin the commits used for tests and releases",
+          "merged_at": "2026-12-17T04:29:12Z"
+        },
+        {
+          "url": "https://github.com/radixark/miles/pull/5398",
+          "title": "[TPU CI] Add on-policy distillation smoke row (qwen3_4b+opd)",
+          "merged_at": "2026-12-15T21:42:40Z"
+        },
+        {
+          "url": "https://github.com/radixark/miles/pull/5396",
+          "title": "ci: run publishing and Neon jobs in deployment environments",
+          "merged_at": "2026-12-16T04:42:41Z"
+        },
+        {
+          "url": "https://github.com/radixark/miles/pull/5395",
+          "title": "ci: limit /run-lint to write users on same-repo branches",
+          "merged_at": "2026-12-16T04:47:58Z"
+        },
+        {
+          "url": "https://github.com/radixark/miles/pull/5393",
+          "title": "feat(dynamo): connect serving admission to weight updates",
+          "merged_at": "2026-12-17T04:02:15Z"
+        },
+        {
+          "url": "https://github.com/radixark/miles/pull/5392",
+          "title": "feat(dynamo): launch frontend through the shared router backend",
+          "merged_at": "2026-12-17T02:53:59Z"
+        },
+        {
+          "url": "https://github.com/radixark/miles/pull/5390",
+          "title": "fix(torchtitan): detect TorchTitan checkpoints in _holds_training_checkpoint",
+          "merged_at": "2026-12-15T19:37:35Z"
+        },
+        {
+          "url": "https://github.com/radixark/miles/pull/5388",
+          "title": "perf(train_actor): load HF config and tokenizer one rank per node at a time",
+          "merged_at": "2026-12-16T00:16:51Z"
+        },
+        {
+          "url": "https://github.com/radixark/miles/pull/5385",
+          "title": "[torchtitan] ICI sync: convert a rank's experts in one adapter call, cast each grouped tensor once",
+          "merged_at": "2026-12-15T22:31:43Z"
+        },
+        {
+          "url": "https://github.com/radixark/miles/pull/5384",
+          "title": "Clear the trainer's device cache after a weight sync only when the engine shares the devices",
+          "merged_at": "2026-12-15T16:23:03Z"
+        },
+        {
+          "url": "https://github.com/radixark/miles/pull/5383",
+          "title": "fix(rollout): abort managed SGLang requests through the inference controller",
+          "merged_at": "2026-12-17T22:41:17Z"
+        },
+        {
+          "url": "https://github.com/radixark/miles/pull/5378",
+          "title": "feat(ergo): add H200 MXFP4 mbridge loading and launcher defaults",
+          "merged_at": "2026-12-15T06:01:13Z"
+        },
+        {
+          "url": "https://github.com/radixark/miles/pull/5376",
+          "title": "test(sglang): verify DP-aware routing on an attention-DP engine",
+          "merged_at": "2026-12-15T11:02:12Z"
+        },
+        {
+          "url": "https://github.com/radixark/miles/pull/5373",
+          "title": "[TPU] Compile transformer blocks as spmd_safe to fuse collectives",
+          "merged_at": "2026-12-15T21:40:46Z"
+        },
+        {
+          "url": "https://github.com/radixark/miles/pull/5371",
+          "title": "[torchtitan] Cap the AllGatherTokenDispatcher buffer; combine by scatter-add",
+          "merged_at": "2026-12-16T02:56:09Z"
+        }
+      ]
+    },
+    {
+      "source_group": "NVIDIA/cutlass",
+      "entry": "https://github.com/NVIDIA/cutlass",
+      "window": "2026-12-11T08:00:00+08:00/2026-12-18T08:00:00+08:00",
+      "method": "窗口 merged PR 查询，通用结果20/30/60上限；主要推理栈另查全窗口V4.1至多50项",
+      "result": "返回候选，按技术贡献筛选",
+      "candidates": [
+        {
+          "url": "https://github.com/NVIDIA/cutlass/pull/3932",
+          "title": "CuTeDSL examples: fix streamed blockscaled A/B input packing for sub-byte dtypes",
+          "merged_at": "2026-12-17T08:35:57Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/cutlass/pull/4068",
+          "title": "[CuTeDSL] Fix synchronization bugs in experimental primitives examples",
+          "merged_at": "2026-12-17T03:41:33Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/cutlass/pull/4062",
+          "title": "[CuTeDSL] Pass --register-usage-level=10 to ptxas in Blackwell contiguous grouped GEMM example",
+          "merged_at": "2026-12-16T07:26:04Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/cutlass/pull/4051",
+          "title": "[CuTeDSL] Remove redundant k_tile_cnt guards in grouped_mixed_input_gemm transform prologue",
+          "merged_at": "2026-12-15T02:40:20Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/cutlass/pull/4052",
+          "title": "[CuTeDSL] Update Blackwell conv fprop examples and helpers",
+          "merged_at": "2026-12-15T01:07:23Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/cutlass/pull/4023",
+          "title": "[CuTeDSL] Fix shared-memory reuse race in tma_pipeline_single_warp example",
+          "merged_at": "2026-12-11T04:54:27Z"
+        }
+      ]
+    },
+    {
+      "source_group": "triton-lang/triton",
+      "entry": "https://github.com/triton-lang/triton",
+      "window": "2026-12-11T08:00:00+08:00/2026-12-18T08:00:00+08:00",
+      "method": "窗口 merged PR 查询，通用结果20/30/60上限；主要推理栈另查全窗口V4.1至多50项",
+      "result": "返回候选，按技术贡献筛选",
+      "candidates": [
+        {
+          "url": "https://github.com/triton-lang/triton/pull/13264",
+          "title": "[release/3.9.x] Version libtriton's exported symbols as TRITON (cherry-pick #12371)",
+          "merged_at": "2026-12-17T22:18:19Z"
+        },
+        {
+          "url": "https://github.com/triton-lang/triton/pull/13292",
+          "title": "[AMD][CDNA4] Use 32 effective LDS banks for <=32-bit ops",
+          "merged_at": "2026-12-17T20:40:45Z"
+        },
+        {
+          "url": "https://github.com/triton-lang/triton/pull/13306",
+          "title": "[FPSan] Revert i16 dot reconstruction to avoid spilling in MMA workers",
+          "merged_at": "2026-12-17T19:48:23Z"
+        },
+        {
+          "url": "https://github.com/triton-lang/triton/pull/13232",
+          "title": "[AMD][GSan] Initial GSan support for gfx1250",
+          "merged_at": "2026-12-17T19:14:21Z"
+        },
+        {
+          "url": "https://github.com/triton-lang/triton/pull/13226",
+          "title": "[GSan] Move target-specific lowering behind GSan target hooks (NFC)",
+          "merged_at": "2026-12-17T17:34:09Z"
+        },
+        {
+          "url": "https://github.com/triton-lang/triton/pull/13300",
+          "title": "[Gluon] Add relaxed cluster-scope mbarrier arrivals and waits",
+          "merged_at": "2026-12-17T16:31:30Z"
+        },
+        {
+          "url": "https://github.com/triton-lang/triton/pull/13291",
+          "title": "[Gluon] Add tcgen05_fence for Blackwell and Rubin",
+          "merged_at": "2026-12-17T15:44:07Z"
+        },
+        {
+          "url": "https://github.com/triton-lang/triton/pull/13302",
+          "title": "[Gluon][Examples] Remove terminal barrier invalidations from attention",
+          "merged_at": "2026-12-17T13:22:13Z"
+        },
+        {
+          "url": "https://github.com/triton-lang/triton/pull/12340",
+          "title": "[NVIDIA] Give the TMEM base address a dedicated shared memory slot",
+          "merged_at": "2026-12-17T13:09:42Z"
+        },
+        {
+          "url": "https://github.com/triton-lang/triton/pull/13288",
+          "title": "[NVIDIA] Avoid duplicate TMEM stores from replicated warp groups",
+          "merged_at": "2026-12-17T10:59:37Z"
+        },
+        {
+          "url": "https://github.com/triton-lang/triton/pull/13265",
+          "title": "[AMD] Bump AMD codegen llvm to @1cc8189",
+          "merged_at": "2026-12-16T17:34:38Z"
+        },
+        {
+          "url": "https://github.com/triton-lang/triton/pull/13186",
+          "title": "[TritonGPU] Support reinterpretation of partitioned shared memory",
+          "merged_at": "2026-12-16T08:42:16Z"
+        },
+        {
+          "url": "https://github.com/triton-lang/triton/pull/12593",
+          "title": "[AMD][CDNA5] Emulate descriptor reductions with global atomics",
+          "merged_at": "2026-12-15T14:06:40Z"
+        },
+        {
+          "url": "https://github.com/triton-lang/triton/pull/13071",
+          "title": "[FPSan] Fence emulated shared reads before signaling completion",
+          "merged_at": "2026-12-14T21:31:32Z"
+        },
+        {
+          "url": "https://github.com/triton-lang/triton/pull/13090",
+          "title": "[FPSan] Preserve TMEM scale addresses across reinterpret views",
+          "merged_at": "2026-12-14T21:31:17Z"
+        },
+        {
+          "url": "https://github.com/triton-lang/triton/pull/13193",
+          "title": "[AMD] Enable intra-wave atomic reduction on gfx1250",
+          "merged_at": "2026-12-14T14:14:03Z"
+        },
+        {
+          "url": "https://github.com/triton-lang/triton/pull/13239",
+          "title": "[PROTON] Fix SIGFPE for a kernel without scopes launched after a scoped kernel",
+          "merged_at": "2026-12-14T02:15:47Z"
+        },
+        {
+          "url": "https://github.com/triton-lang/triton/pull/13207",
+          "title": "[FRONTEND] Require at least 32 K elements for E8M0 dot scales",
+          "merged_at": "2026-12-12T01:29:59Z"
+        },
+        {
+          "url": "https://github.com/triton-lang/triton/pull/13173",
+          "title": "[AMD] Account for native MXFP4 accuracy in gfx1250 matmul tests",
+          "merged_at": "2026-12-11T16:47:19Z"
+        },
+        {
+          "url": "https://github.com/triton-lang/triton/pull/13201",
+          "title": "[NVIDIA] Use relaxed shared stores for potentially redundant writers",
+          "merged_at": "2026-12-11T14:40:29Z"
+        },
+        {
+          "url": "https://github.com/triton-lang/triton/pull/13212",
+          "title": "[TRITON] Preserve axis hints on reordered splats and broadcasts",
+          "merged_at": "2026-12-11T13:44:05Z"
+        },
+        {
+          "url": "https://github.com/triton-lang/triton/pull/12895",
+          "title": "[NVIDIA] Propagate LLVM codegen errors to Python",
+          "merged_at": "2026-12-11T11:34:55Z"
+        },
+        {
+          "url": "https://github.com/triton-lang/triton/pull/13206",
+          "title": "[NFC][NVIDIA] Derive MMAv2 register counts from the instruction shape",
+          "merged_at": "2026-12-11T03:49:24Z"
+        },
+        {
+          "url": "https://github.com/triton-lang/triton/pull/12561",
+          "title": "[API] Add rounding_mode to tl.fma",
+          "merged_at": "2026-12-11T03:33:00Z"
+        },
+        {
+          "url": "https://github.com/triton-lang/triton/pull/13205",
+          "title": "[NVIDIA] Pack unique MMAv2 operands for the selected instruction",
+          "merged_at": "2026-12-11T02:33:42Z"
+        }
+      ]
+    },
+    {
+      "source_group": "pytorch/ao",
+      "entry": "https://github.com/pytorch/ao",
+      "window": "2026-12-11T08:00:00+08:00/2026-12-18T08:00:00+08:00",
+      "method": "窗口 merged PR 查询，通用结果20/30/60上限；主要推理栈另查全窗口V4.1至多50项",
+      "result": "返回候选，按技术贡献筛选",
+      "candidates": [
+        {
+          "url": "https://github.com/pytorch/ao/pull/5066",
+          "title": "Handle zero_point=None in quantize_affine",
+          "merged_at": "2026-12-14T22:24:33Z"
+        },
+        {
+          "url": "https://github.com/pytorch/ao/pull/4471",
+          "title": "[mxfp8] Skip weight gradient for frozen weights in mx_mm backward",
+          "merged_at": "2026-12-14T16:55:29Z"
+        },
+        {
+          "url": "https://github.com/pytorch/ao/pull/4878",
+          "title": "Fix PT2E Quick Start guide example so it runs as documented",
+          "merged_at": "2026-12-11T21:56:29Z"
+        },
+        {
+          "url": "https://github.com/pytorch/ao/pull/4850",
+          "title": "fix(tests/moe_training): float8_dtyep typo makes the fp8 rowwise grouped-mm test TypeError once unskipped",
+          "merged_at": "2026-12-11T21:41:35Z"
+        },
+        {
+          "url": "https://github.com/pytorch/ao/pull/4760",
+          "title": "Fix ZeroPointDomain.NONE branch in groupwise_affine_quantize_tensor_from_qparams",
+          "merged_at": "2026-12-11T21:27:53Z"
+        },
+        {
+          "url": "https://github.com/pytorch/ao/pull/5144",
+          "title": "Add an opt-in weight scale dtype to TiedEmbeddingQuantizer (#5144)",
+          "merged_at": "2026-12-11T16:32:12Z"
+        }
+      ]
+    },
+    {
+      "source_group": "pytorch/pytorch",
+      "entry": "https://github.com/pytorch/pytorch",
+      "window": "2026-12-11T08:00:00+08:00/2026-12-18T08:00:00+08:00",
+      "method": "窗口 merged PR 查询，通用结果20/30/60上限；主要推理栈另查全窗口V4.1至多50项",
+      "result": "返回候选，按技术贡献筛选",
+      "candidates": [
+        {
+          "url": "https://github.com/pytorch/pytorch/pull/209229",
+          "title": "[docs] Fix the export/ and compile/ redirects that lead to 404",
+          "merged_at": "2026-12-11T19:31:21Z"
+        }
+      ]
+    },
+    {
+      "source_group": "deepspeedai/DeepSpeed",
+      "entry": "https://github.com/deepspeedai/DeepSpeed",
+      "window": "2026-12-11T08:00:00+08:00/2026-12-18T08:00:00+08:00",
+      "method": "窗口 merged PR 查询，通用结果20/30/60上限；主要推理栈另查全窗口V4.1至多50项",
+      "result": "返回候选，按技术贡献筛选",
+      "candidates": [
+        {
+          "url": "https://github.com/deepspeedai/DeepSpeed/pull/8784",
+          "title": "Add opt-in TorchAO HiFloat8 Linear and AutoEP training",
+          "merged_at": "2026-12-17T08:22:46Z"
+        },
+        {
+          "url": "https://github.com/deepspeedai/DeepSpeed/pull/9271",
+          "title": "Run nv-pre-compile-ops only when an op build input changes",
+          "merged_at": "2026-12-16T00:02:19Z"
+        },
+        {
+          "url": "https://github.com/deepspeedai/DeepSpeed/pull/9300",
+          "title": "Skip the NCCL metadata probe when PyTorch lacks the binding",
+          "merged_at": "2026-12-15T21:47:29Z"
+        },
+        {
+          "url": "https://github.com/deepspeedai/DeepSpeed/pull/9303",
+          "title": "Fix int32 row-offset overflow in Triton layer_norm kernels",
+          "merged_at": "2026-12-15T21:00:05Z"
+        },
+        {
+          "url": "https://github.com/deepspeedai/DeepSpeed/pull/9299",
+          "title": "Clarify when ZeRO uses max_in_cpu",
+          "merged_at": "2026-12-15T18:30:57Z"
+        },
+        {
+          "url": "https://github.com/deepspeedai/DeepSpeed/pull/9301",
+          "title": "Document building CPU ops on compatible nodes",
+          "merged_at": "2026-12-15T17:37:34Z"
+        },
+        {
+          "url": "https://github.com/deepspeedai/DeepSpeed/pull/9293",
+          "title": "Prevent stale segKI GLU weights and graph replay after CUDA address reuse",
+          "merged_at": "2026-12-15T08:27:57Z"
+        },
+        {
+          "url": "https://github.com/deepspeedai/DeepSpeed/pull/9298",
+          "title": "Load op builders from one package at runtime (fixes #9288)",
+          "merged_at": "2026-12-15T07:38:54Z"
+        },
+        {
+          "url": "https://github.com/deepspeedai/DeepSpeed/pull/9247",
+          "title": "Speed up ds_to_universal for AutoEP ZeRO-1/2 checkpoints with DeepNVMe",
+          "merged_at": "2026-12-15T03:04:55Z"
+        },
+        {
+          "url": "https://github.com/deepspeedai/DeepSpeed/pull/9246",
+          "title": "Write zip checkpoints with FastFileWriter.save instead of a patched torch hook",
+          "merged_at": "2026-12-14T22:12:31Z"
+        },
+        {
+          "url": "https://github.com/deepspeedai/DeepSpeed/pull/8907",
+          "title": "Emit intra_op_parallelism and JSON booleans from ds_nvme_tune",
+          "merged_at": "2026-12-14T06:37:09Z"
+        },
+        {
+          "url": "https://github.com/deepspeedai/DeepSpeed/pull/9282",
+          "title": "Register segKI weight-cache refresh callbacks on the owning modules",
+          "merged_at": "2026-12-13T08:40:56Z"
+        },
+        {
+          "url": "https://github.com/deepspeedai/DeepSpeed/pull/9258",
+          "title": "fix(segki): normalize cache kwarg in _fused_norm_layer_forward and _fused_gdn_forward",
+          "merged_at": "2026-12-12T09:58:08Z"
+        },
+        {
+          "url": "https://github.com/deepspeedai/DeepSpeed/pull/8530",
+          "title": "Fix ZeRO-3 checkpoint conversion with --debug",
+          "merged_at": "2026-12-12T04:07:37Z"
+        },
+        {
+          "url": "https://github.com/deepspeedai/DeepSpeed/pull/9276",
+          "title": "Update version.txt after 0.20.3 release",
+          "merged_at": "2026-12-11T00:40:00Z"
+        },
+        {
+          "url": "https://github.com/deepspeedai/DeepSpeed/pull/9266",
+          "title": "GOVERNANCE: update for PyTorch Foundation hosting and fix cross-references",
+          "merged_at": "2026-12-11T00:30:20Z"
+        }
+      ]
+    },
+    {
+      "source_group": "NVIDIA/Model-Optimizer",
+      "entry": "https://github.com/NVIDIA/Model-Optimizer",
+      "window": "2026-12-11T08:00:00+08:00/2026-12-18T08:00:00+08:00",
+      "method": "窗口 merged PR 查询，通用结果20/30/60上限；主要推理栈另查全窗口V4.1至多50项",
+      "result": "返回候选，按技术贡献筛选",
+      "candidates": [
+        {
+          "url": "https://github.com/NVIDIA/Model-Optimizer/pull/3913",
+          "title": "Cap PyTorch below 2.16 to prevent quantization import failures",
+          "merged_at": "2026-12-17T18:40:05Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Model-Optimizer/pull/3790",
+          "title": "Add hierarchical LM head router training for speculative-decoding draft heads",
+          "merged_at": "2026-12-17T17:38:54Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Model-Optimizer/pull/3818",
+          "title": "Fix engine_args path in the Lightning DSpark PTQ recipes",
+          "merged_at": "2026-12-17T17:38:19Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Model-Optimizer/pull/3899",
+          "title": "Add NVFP4 deployment cases for DeepSeek-V4/V4.1, Qwen3.5/3.6, MiniMax-M2.7, and Kimi-K2.7-Code",
+          "merged_at": "2026-12-17T10:26:39Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Model-Optimizer/pull/3892",
+          "title": "Add NVFP4 deployment cases for Muse-Glimmer-30B, Mistral-Medium-3.5-128B, and Dory1.0-4B",
+          "merged_at": "2026-12-17T08:29:53Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Model-Optimizer/pull/3900",
+          "title": "[Test] Increase default timeout for Hugging Face deployment tests",
+          "merged_at": "2026-12-17T07:04:46Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Model-Optimizer/pull/3888",
+          "title": "[3/5] Evaluation guidance for NeMo Gym only: interpret and verify, run steps in a reference",
+          "merged_at": "2026-12-17T03:41:10Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Model-Optimizer/pull/3897",
+          "title": "Batch NVFP4 weight fake quantization in Transformer Engine GroupedLinear",
+          "merged_at": "2026-12-16T23:50:04Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Model-Optimizer/pull/3898",
+          "title": "docs: add DSV4 IQ2_XXS blog to Latest News",
+          "merged_at": "2026-12-16T23:20:29Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Model-Optimizer/pull/3413",
+          "title": "Add optional chunked KL and preserve distillation logits",
+          "merged_at": "2026-12-16T23:08:38Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Model-Optimizer/pull/3879",
+          "title": "Add opt-in GPU-efficient mode for agentic evals to the evaluation skill",
+          "merged_at": "2026-12-16T21:59:15Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Model-Optimizer/pull/3288",
+          "title": "[2/3] [OMNIML-6340] Add quantize_iq_gsq and GPTQ capture",
+          "merged_at": "2026-12-16T18:59:43Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Model-Optimizer/pull/3832",
+          "title": "specdec_bench: DFlash --block_size on vLLM is the block size minus 1",
+          "merged_at": "2026-12-16T18:38:53Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Model-Optimizer/pull/3862",
+          "title": "specdec skills: read task logs where the launcher writes them",
+          "merged_at": "2026-12-16T17:40:43Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Model-Optimizer/pull/3867",
+          "title": "Preserve Megatron-Bridge MoE defaults and restore saved expert layouts",
+          "merged_at": "2026-12-16T17:20:16Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Model-Optimizer/pull/3877",
+          "title": "[OMNIML-6479] Fix evaluation guide links in the KTO tutorial",
+          "merged_at": "2026-12-16T07:43:12Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Model-Optimizer/pull/3726",
+          "title": "docs: Add DeepSeek-V4-Flash IQ2_XXS PTQ and QAD announcement",
+          "merged_at": "2026-12-16T06:54:33Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Model-Optimizer/pull/3181",
+          "title": "[1/12] Replace legacy DLA helpers with an IR foundation",
+          "merged_at": "2026-12-16T06:02:56Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Model-Optimizer/pull/3295",
+          "title": "[OMNIML-6281] Deploy-test DeepSeek-V4.1-Flash-1017 and V4-Pro-0813 NVFP4 on vLLM and SGLang",
+          "merged_at": "2026-12-14T04:16:05Z"
+        },
+        {
+          "url": "https://github.com/NVIDIA/Model-Optimizer/pull/3853",
+          "title": "Add deployment test cases for Nemotron-3.5-Lightning and Qwen3.8 NVFP4 checkpoints",
+          "merged_at": "2026-12-15T01:47:08Z"
+        }
+      ]
+    },
+    {
+      "source_group": "vllm-project/llm-compressor",
+      "entry": "https://github.com/vllm-project/llm-compressor",
+      "window": "2026-12-11T08:00:00+08:00/2026-12-18T08:00:00+08:00",
+      "method": "窗口 merged PR 查询，通用结果20/30/60上限；主要推理栈另查全窗口V4.1至多50项",
+      "result": "返回候选，按技术贡献筛选",
+      "candidates": [
+        {
+          "url": "https://github.com/vllm-project/llm-compressor/pull/3686",
+          "title": "[Docs] Update the What's New Section and corresponding docs section",
+          "merged_at": "2026-12-17T12:21:01Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/llm-compressor/pull/3687",
+          "title": "bump up compressed-tensors",
+          "merged_at": "2026-12-16T22:05:28Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/llm-compressor/pull/3671",
+          "title": "Bump up dependency upper bounds",
+          "merged_at": "2026-12-16T03:35:00Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/llm-compressor/pull/3679",
+          "title": "Kimi-K3 Example to Use layerwise_decompression",
+          "merged_at": "2026-12-15T23:43:50Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/llm-compressor/pull/3676",
+          "title": "Fix OOM from datafree materialization",
+          "merged_at": "2026-12-15T20:28:17Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/llm-compressor/pull/3651",
+          "title": "Set layerwise_compression=True by default",
+          "merged_at": "2026-12-15T17:52:07Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/llm-compressor/pull/3395",
+          "title": "[Bugfix] Fix layerwise compression lifecycle and saving",
+          "merged_at": "2026-12-15T17:13:49Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/llm-compressor/pull/3672",
+          "title": "[LUT-B] Consolidate support under experimental package",
+          "merged_at": "2026-12-15T17:09:12Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/llm-compressor/pull/3665",
+          "title": "fix: keep annotations lazy in autowrapped forwards",
+          "merged_at": "2026-12-15T15:12:39Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/llm-compressor/pull/3657",
+          "title": "[Tests] Update qwen 3.6 config to compatible with vllm changes",
+          "merged_at": "2026-12-14T20:04:50Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/llm-compressor/pull/3636",
+          "title": "[Bugfix] Remove return from finally block in AutoWrapper.visit_Call",
+          "merged_at": "2026-12-14T17:23:05Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/llm-compressor/pull/3627",
+          "title": "Deprecate min_tokens_per_module, which has had no effect since #1351",
+          "merged_at": "2026-12-14T16:58:54Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/llm-compressor/pull/3664",
+          "title": "[Skills] Add create-small-model skill",
+          "merged_at": "2026-12-14T16:44:31Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/llm-compressor/pull/3637",
+          "title": "[GPTQ] Count Hessian accumulation per kept token; RTN fallback for empty Hessians",
+          "merged_at": "2026-12-14T15:56:15Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/llm-compressor/pull/3614",
+          "title": "[model_free_ptq] Untie OverthinkPenalizer for configs which omit tie_word_embeddings",
+          "merged_at": "2026-12-14T15:56:05Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/llm-compressor/pull/3607",
+          "title": "[MoNe] Add token masking support for fusion statistics",
+          "merged_at": "2026-12-14T15:55:03Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/llm-compressor/pull/3619",
+          "title": "[Bugfix] Fix AWQ per-layer w_qscheme lookup and fused QKV bias smoothing",
+          "merged_at": "2026-12-14T15:53:51Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/llm-compressor/pull/3656",
+          "title": "[CI] Use OIDC for Hugging Face authentication",
+          "merged_at": "2026-12-11T21:45:58Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/llm-compressor/pull/3655",
+          "title": "[Docs] List Qwen4 MXFP4 and NVFP4 Checkpoints",
+          "merged_at": "2026-12-11T19:06:21Z"
+        },
+        {
+          "url": "https://github.com/vllm-project/llm-compressor/pull/3654",
+          "title": "[Buildkite] Properly skip XPU tests",
+          "merged_at": "2026-12-11T19:05:00Z"
+        }
+      ]
+    },
+    {
+      "source_group": "intel/auto-round",
+      "entry": "https://github.com/intel/auto-round",
+      "window": "2026-12-11T08:00:00+08:00/2026-12-18T08:00:00+08:00",
+      "method": "窗口 merged PR 查询，通用结果20/30/60上限；主要推理栈另查全窗口V4.1至多50项",
+      "result": "返回候选，按技术贡献筛选",
+      "candidates": [
+        {
+          "url": "https://github.com/intel/auto-round/pull/2780",
+          "title": "Add GitHub Actions workflow for fork PR review notifications",
+          "merged_at": "2026-12-17T06:01:30Z"
+        },
+        {
+          "url": "https://github.com/intel/auto-round/pull/2767",
+          "title": "fix: bound host RAM in GGUF AutoScheme scoring and fix disk-stream imatrix",
+          "merged_at": "2026-12-17T05:16:11Z"
+        },
+        {
+          "url": "https://github.com/intel/auto-round/pull/2695",
+          "title": "fix: read and write HF model config files as UTF-8",
+          "merged_at": "2026-12-17T05:02:49Z"
+        },
+        {
+          "url": "https://github.com/intel/auto-round/pull/2667",
+          "title": "fix: stop the SYCL build from taking the build host ISA",
+          "merged_at": "2026-12-17T04:59:34Z"
+        },
+        {
+          "url": "https://github.com/intel/auto-round/pull/2644",
+          "title": "fix: mask the packed tail in the transposed fused triton matmul",
+          "merged_at": "2026-12-17T04:55:25Z"
+        },
+        {
+          "url": "https://github.com/intel/auto-round/pull/2638",
+          "title": "docs: align two data-type docstrings with the signatures they document",
+          "merged_at": "2026-12-17T04:46:56Z"
+        },
+        {
+          "url": "https://github.com/intel/auto-round/pull/2625",
+          "title": "feat(examples): add NVFP4 quantization recipe for dots.mocr",
+          "merged_at": "2026-12-17T04:42:29Z"
+        },
+        {
+          "url": "https://github.com/intel/auto-round/pull/2754",
+          "title": "feat(ark): support strided fused-QKV views in SageV1 on XPU",
+          "merged_at": "2026-12-17T02:57:50Z"
+        },
+        {
+          "url": "https://github.com/intel/auto-round/pull/2775",
+          "title": "Fix integration tests for NVFP4QuantLinear assertion failure",
+          "merged_at": "2026-12-16T05:09:25Z"
+        },
+        {
+          "url": "https://github.com/intel/auto-round/pull/2555",
+          "title": "Fix FP8 override aliases and validation in mixed INT export",
+          "merged_at": "2026-12-16T02:03:07Z"
+        },
+        {
+          "url": "https://github.com/intel/auto-round/pull/2759",
+          "title": "ci: adopt central PR Gate and wire all PR/nightly pipelines",
+          "merged_at": "2026-12-16T01:26:56Z"
+        },
+        {
+          "url": "https://github.com/intel/auto-round/pull/2772",
+          "title": "Update CI trigger instructions for fork PRs in template",
+          "merged_at": "2026-12-15T12:42:54Z"
+        },
+        {
+          "url": "https://github.com/intel/auto-round/pull/2771",
+          "title": "Update README and requirements for transformers compatibility",
+          "merged_at": "2026-12-15T08:43:09Z"
+        },
+        {
+          "url": "https://github.com/intel/auto-round/pull/2727",
+          "title": "[Feature]: support NVFP4 model in CT format, bypassing bug in transformers",
+          "merged_at": "2026-12-15T08:36:05Z"
+        },
+        {
+          "url": "https://github.com/intel/auto-round/pull/2732",
+          "title": "feat: Enhance AutoScheme with KL objectives and teacher caching",
+          "merged_at": "2026-12-15T08:05:05Z"
+        },
+        {
+          "url": "https://github.com/intel/auto-round/pull/2736",
+          "title": "feat: gguf support immediate saving and AR_RESUME_DIR",
+          "merged_at": "2026-12-15T07:03:26Z"
+        },
+        {
+          "url": "https://github.com/intel/auto-round/pull/2704",
+          "title": "docs(calib_dataset): new-title-chinese tokenizer documents the wrong example field",
+          "merged_at": "2026-12-15T06:51:09Z"
+        },
+        {
+          "url": "https://github.com/intel/auto-round/pull/2703",
+          "title": "docs(calib_dataset): five docstrings say `data_name`, the parameter is `dataset_name`",
+          "merged_at": "2026-12-15T06:49:41Z"
+        },
+        {
+          "url": "https://github.com/intel/auto-round/pull/2702",
+          "title": "docs(export): stop documenting a `backend` parameter that does not exist",
+          "merged_at": "2026-12-15T06:49:06Z"
+        },
+        {
+          "url": "https://github.com/intel/auto-round/pull/2666",
+          "title": "fix: re-saving into an existing directory fails on Windows",
+          "merged_at": "2026-12-15T06:40:59Z"
+        }
+      ]
+    },
+    {
+      "source_group": "flashinfer-ai/flashinfer",
+      "entry": "https://github.com/flashinfer-ai/flashinfer",
+      "window": "2026-12-11T08:00:00+08:00/2026-12-18T08:00:00+08:00",
+      "method": "窗口 merged PR 查询，通用结果20/30/60上限；主要推理栈另查全窗口V4.1至多50项",
+      "result": "返回候选，按技术贡献筛选",
+      "candidates": [
+        {
+          "url": "https://github.com/flashinfer-ai/flashinfer/pull/10974",
+          "title": "perf(moe_ep): improve Rubin block-scaled inference defaults",
+          "merged_at": "2026-12-17T23:59:02Z"
+        },
+        {
+          "url": "https://github.com/flashinfer-ai/flashinfer/pull/10711",
+          "title": "test(moe_ep): gate multi-GPU EP tests on the toolchain and backends the lane has",
+          "merged_at": "2026-12-17T23:19:54Z"
+        },
+        {
+          "url": "https://github.com/flashinfer-ai/flashinfer/pull/11009",
+          "title": "test(attention): supply the SM107 context value dtype",
+          "merged_at": "2026-12-17T23:18:37Z"
+        },
+        {
+          "url": "https://github.com/flashinfer-ai/flashinfer/pull/10763",
+          "title": "feat(moe_ep): wire Blackwell GenPhase shared experts",
+          "merged_at": "2026-12-17T06:58:27Z"
+        },
+        {
+          "url": "https://github.com/flashinfer-ai/flashinfer/pull/10882",
+          "title": "fix(comm): poll the local Lamport buffer in the MoE finalize all-reduce kernel",
+          "merged_at": "2026-12-17T22:07:34Z"
+        },
+        {
+          "url": "https://github.com/flashinfer-ai/flashinfer/pull/10407",
+          "title": "feat(gemm): SM budget for CuTe-DSL mm_mxfp8 / mm_fp4 persistent GEMMs",
+          "merged_at": "2026-12-17T21:58:35Z"
+        },
+        {
+          "url": "https://github.com/flashinfer-ai/flashinfer/pull/10714",
+          "title": "test(comm): compare vllm custom allreduce graph replay against an fp32 sum",
+          "merged_at": "2026-12-17T21:58:20Z"
+        },
+        {
+          "url": "https://github.com/flashinfer-ai/flashinfer/pull/10712",
+          "title": "test(moe_ep): update three multi-GPU tests to the capture, staging and knob-cache contracts",
+          "merged_at": "2026-12-17T21:57:38Z"
+        },
+        {
+          "url": "https://github.com/flashinfer-ai/flashinfer/pull/11014",
+          "title": "[release-v0.7.8] fix(autotuner): use canonical cuBLASLt config identity for FP8 TP sync (backport #10408)",
+          "merged_at": "2026-12-17T21:26:45Z"
+        },
+        {
+          "url": "https://github.com/flashinfer-ai/flashinfer/pull/10740",
+          "title": "fix(prims-ts): fix standalone-reducer counter check and split-KV bounds in decode tests",
+          "merged_at": "2026-12-17T21:17:39Z"
+        },
+        {
+          "url": "https://github.com/flashinfer-ai/flashinfer/pull/10883",
+          "title": "test(gemm): match autotune bucket scope during mm_fp4 CUDA graph capture (#10877)",
+          "merged_at": "2026-12-17T21:17:28Z"
+        },
+        {
+          "url": "https://github.com/flashinfer-ai/flashinfer/pull/10560",
+          "title": "test: raise MegaMoE fingerprint subprocess timeout for busy runners",
+          "merged_at": "2026-12-17T21:16:49Z"
+        },
+        {
+          "url": "https://github.com/flashinfer-ai/flashinfer/pull/10661",
+          "title": "ci: run the CPU Unittest lane on cu134",
+          "merged_at": "2026-12-17T20:02:18Z"
+        },
+        {
+          "url": "https://github.com/flashinfer-ai/flashinfer/pull/10606",
+          "title": "test: make three never-executing tests under tests/cpu runnable",
+          "merged_at": "2026-12-17T20:01:09Z"
+        },
+        {
+          "url": "https://github.com/flashinfer-ai/flashinfer/pull/10955",
+          "title": "feat(moe): add ExpertConfig.hidden_size and CPU-only static support checks for BI MoE",
+          "merged_at": "2026-12-17T19:59:34Z"
+        },
+        {
+          "url": "https://github.com/flashinfer-ai/flashinfer/pull/10886",
+          "title": "perf(gdn): let use_cp=\"auto\" pick chunk-parallel on SM80 without a host copy of cu_seqlens",
+          "merged_at": "2026-12-17T19:52:13Z"
+        },
+        {
+          "url": "https://github.com/flashinfer-ai/flashinfer/pull/10941",
+          "title": "fix(attention): allocate no integer workspace on batch-invariant wrappers",
+          "merged_at": "2026-12-17T19:10:06Z"
+        },
+        {
+          "url": "https://github.com/flashinfer-ai/flashinfer/pull/10561",
+          "title": "cake_sdsa_nvfp4: LSE output, valid-key lengths and shared block table for SM103 NVFP4 SDSA (DCP)",
+          "merged_at": "2026-12-17T18:41:04Z"
+        },
+        {
+          "url": "https://github.com/flashinfer-ai/flashinfer/pull/10988",
+          "title": "ci: verify the test install without contacting the cubin repository",
+          "merged_at": "2026-12-17T18:09:51Z"
+        },
+        {
+          "url": "https://github.com/flashinfer-ai/flashinfer/pull/10823",
+          "title": "refactor(moe_ep): move the fused staging launcher to shared backend code",
+          "merged_at": "2026-12-17T10:13:52Z"
+        }
+      ]
+    },
+    {
+      "source_group": "Dao-AILab/flash-attention",
+      "entry": "https://github.com/Dao-AILab/flash-attention",
+      "window": "2026-12-11T08:00:00+08:00/2026-12-18T08:00:00+08:00",
+      "method": "窗口 merged PR 查询，通用结果20/30/60上限；主要推理栈另查全窗口V4.1至多50项",
+      "result": "返回候选，按技术贡献筛选",
+      "candidates": [
+        {
+          "url": "https://github.com/Dao-AILab/flash-attention/pull/3249",
+          "title": "[CuTe, SM90] Skip redundant V descriptor updates in local forward",
+          "merged_at": "2026-12-17T05:14:30Z"
+        },
+        {
+          "url": "https://github.com/Dao-AILab/flash-attention/pull/3375",
+          "title": "[CuTe, SM100] 2CTA MLA: keep the O store inside its sequence without pack_gqa",
+          "merged_at": "2026-12-14T21:13:03Z"
+        },
+        {
+          "url": "https://github.com/Dao-AILab/flash-attention/pull/3341",
+          "title": "feat(cute): add SM100/SM103/SM107 head_dim=512 fwd and hdim=128+512 GQA MLA decode",
+          "merged_at": "2026-12-14T22:27:32Z"
+        },
+        {
+          "url": "https://github.com/Dao-AILab/flash-attention/pull/3358",
+          "title": "[CuTe] Keep negative window offsets; only -1 means unbounded",
+          "merged_at": "2026-12-13T01:44:34Z"
+        },
+        {
+          "url": "https://github.com/Dao-AILab/flash-attention/pull/3360",
+          "title": "[CuTe, SM90] Reject forward tiles that do not fit in shared memory",
+          "merged_at": "2026-12-12T23:04:35Z"
+        },
+        {
+          "url": "https://github.com/Dao-AILab/flash-attention/pull/3359",
+          "title": "[CuTe] Forward: cache the compile-key config and skip detach() on operands without autograd",
+          "merged_at": "2026-12-12T22:46:59Z"
+        },
+        {
+          "url": "https://github.com/Dao-AILab/flash-attention/pull/3344",
+          "title": "[FA4] Enforce block-sparse backward metadata / mask_mod contract",
+          "merged_at": "2026-12-12T19:21:29Z"
+        },
+        {
+          "url": "https://github.com/Dao-AILab/flash-attention/pull/2989",
+          "title": "[CuTe, SM90] Size LPT scheduler L2 sections for a 16 MB K/V budget in forward",
+          "merged_at": "2026-12-12T18:21:58Z"
+        },
+        {
+          "url": "https://github.com/Dao-AILab/flash-attention/pull/3310",
+          "title": "[FA4][Bugfix] Forward the deterministic flag to sparse MLA backward",
+          "merged_at": "2026-12-12T18:01:29Z"
+        },
+        {
+          "url": "https://github.com/Dao-AILab/flash-attention/pull/3312",
+          "title": "[AMD ROCm] Use CK's legacy framework for multi-target builds",
+          "merged_at": "2026-12-11T16:39:37Z"
+        }
+      ]
+    },
+    {
+      "source_group": "deepseek-ai/FlashMLA",
+      "entry": "https://github.com/deepseek-ai/FlashMLA",
+      "window": "2026-12-11T08:00:00+08:00/2026-12-18T08:00:00+08:00",
+      "method": "窗口 merged PR 查询，通用结果20/30/60上限；主要推理栈另查全窗口V4.1至多50项",
+      "result": "未命中可用PR；不代表无更新",
+      "candidates": []
+    },
+    {
+      "source_group": "deepseek-ai/DeepGEMM",
+      "entry": "https://github.com/deepseek-ai/DeepGEMM",
+      "window": "2026-12-11T08:00:00+08:00/2026-12-18T08:00:00+08:00",
+      "method": "窗口 merged PR 查询，通用结果20/30/60上限；主要推理栈另查全窗口V4.1至多50项",
+      "result": "未命中可用PR；不代表无更新",
+      "candidates": []
+    },
+    {
+      "source_group": "deepseek-ai/DeepInfer",
+      "entry": "https://github.com/deepseek-ai/DeepInfer",
+      "window": "2026-12-11T08:00:00+08:00/2026-12-18T08:00:00+08:00",
+      "method": "窗口 merged PR 查询，通用结果20/30/60上限；主要推理栈另查全窗口V4.1至多50项",
+      "result": "未命中可用PR；不代表无更新",
+      "candidates": []
+    },
+    {
+      "source_group": "deepseek-ai/DeepEP",
+      "entry": "https://github.com/deepseek-ai/DeepEP",
+      "window": "2026-12-11T08:00:00+08:00/2026-12-18T08:00:00+08:00",
+      "method": "窗口 merged PR 查询，通用结果20/30/60上限；主要推理栈另查全窗口V4.1至多50项",
+      "result": "返回候选，按技术贡献筛选",
+      "candidates": [
+        {
+          "url": "https://github.com/deepseek-ai/DeepEP/pull/863",
+          "title": "Split signal and data NCCL windows",
+          "merged_at": "2026-12-14T05:40:35Z"
+        },
+        {
+          "url": "https://github.com/deepseek-ai/DeepEP/pull/862",
+          "title": "Auto-select NCCL GIN backend for JIT specialization",
+          "merged_at": "2026-12-14T05:40:18Z"
+        },
+        {
+          "url": "https://github.com/deepseek-ai/DeepEP/pull/794",
+          "title": "Pack channel tail signals by runtime rank count (fix ~2x v2.5 hybrid dispatch regression)",
+          "merged_at": "2026-12-14T04:18:24Z"
+        }
+      ]
+    },
+    {
+      "source_group": "NVIDIA/nccl",
+      "entry": "https://github.com/NVIDIA/nccl",
+      "window": "2026-12-11T08:00:00+08:00/2026-12-18T08:00:00+08:00",
+      "method": "窗口 merged PR 查询，通用结果20/30/60上限；主要推理栈另查全窗口V4.1至多50项",
+      "result": "未命中可用PR；不代表无更新",
+      "candidates": []
+    },
+    {
+      "source_group": "ROCm/mori",
+      "entry": "https://github.com/ROCm/mori",
+      "window": "2026-12-11T08:00:00+08:00/2026-12-18T08:00:00+08:00",
+      "method": "窗口 merged PR 查询，通用结果20/30/60上限；主要推理栈另查全窗口V4.1至多50项",
+      "result": "返回候选，按技术贡献筛选",
+      "candidates": [
+        {
+          "url": "https://github.com/ROCm/mori/pull/1228",
+          "title": "feat(gemm_ar_decode): MXFP8 GEMM + all-reduce + MXFP8 quant for decode at TP4 (gfx950)",
+          "merged_at": "2026-12-17T14:50:43Z"
+        },
+        {
+          "url": "https://github.com/ROCm/mori/pull/1252",
+          "title": "test(cco): default MORI_FLUSH_L2_ON_UNCACHED_FREE in bench_runs.py",
+          "merged_at": "2026-12-17T09:09:53Z"
+        },
+        {
+          "url": "https://github.com/ROCm/mori/pull/1245",
+          "title": "fix(EPv2/gfx1250): advance the barrier epoch after the block's last sync",
+          "merged_at": "2026-12-16T13:31:37Z"
+        },
+        {
+          "url": "https://github.com/ROCm/mori/pull/1230",
+          "title": "feat(ops): aiter's Triton GEMMs on the fusion hooks, and bf16 gemm_a2a and a2a_gemm (gfx950)",
+          "merged_at": "2026-12-16T09:59:10Z"
+        },
+        {
+          "url": "https://github.com/ROCm/mori/pull/1229",
+          "title": "feat(cco,ops): fusion hooks, and the FlyDSL fused ops on them (gfx950)",
+          "merged_at": "2026-12-16T08:14:11Z"
+        },
+        {
+          "url": "https://github.com/ROCm/mori/pull/1237",
+          "title": "feat(umbp_tuning): autotune, a rule table from a recorded profile of the store",
+          "merged_at": "2026-12-16T08:04:00Z"
+        },
+        {
+          "url": "https://github.com/ROCm/mori/pull/1241",
+          "title": "feat(umbp_tuning): a store's rules and watermarks as one settings document (mori umbp settings)",
+          "merged_at": "2026-12-16T08:03:51Z"
+        },
+        {
+          "url": "https://github.com/ROCm/mori/pull/1239",
+          "title": "feat(umbp): latency buckets with their sum and count; the pool-rules state tells what the store started with",
+          "merged_at": "2026-12-16T07:56:11Z"
+        },
+        {
+          "url": "https://github.com/ROCm/mori/pull/1214",
+          "title": "feat(fused): MegaMoeOp, an IntraNode EP MoE layer in one launch over cco SDMA (GFX950)",
+          "merged_at": "2026-12-16T05:37:00Z"
+        },
+        {
+          "url": "https://github.com/ROCm/mori/pull/1154",
+          "title": "feat(cco): add ccoMemAllocEx, ccoMemIsUncached, and per-allocation cached option",
+          "merged_at": "2026-12-16T02:30:20Z"
+        },
+        {
+          "url": "https://github.com/ROCm/mori/pull/1201",
+          "title": "ci(nightly): fix the MI355X-AINIC internode lanes on the rootless ubuntu24.04 hosts",
+          "merged_at": "2026-12-16T02:19:37Z"
+        },
+        {
+          "url": "https://github.com/ROCm/mori/pull/1157",
+          "title": "Fix/io deregister resets peer",
+          "merged_at": "2026-12-15T16:52:06Z"
+        },
+        {
+          "url": "https://github.com/ROCm/mori/pull/1138",
+          "title": "feat(EPv2): v2_sdma, pure-SDMA dispatch and combine as its own kernel family",
+          "merged_at": "2026-12-15T13:26:44Z"
+        },
+        {
+          "url": "https://github.com/ROCm/mori/pull/1222",
+          "title": "feat(umbp): pool rules report what a tuner needs (lost and refused puts, reads by tier, run-time watermarks, object listing)",
+          "merged_at": "2026-12-15T09:39:39Z"
+        },
+        {
+          "url": "https://github.com/ROCm/mori/pull/1149",
+          "title": "refactor(umbp): remove the Redis master metadata backend",
+          "merged_at": "2026-12-15T08:02:17Z"
+        },
+        {
+          "url": "https://github.com/ROCm/mori/pull/1131",
+          "title": "perf(cco): back-to-back SDMA packets, with a two-packet doorbell rule and gfx12.5 copy ordering",
+          "merged_at": "2026-12-15T08:01:27Z"
+        },
+        {
+          "url": "https://github.com/ROCm/mori/pull/1226",
+          "title": "ci(claude-review): review UMBP changes for mechanism over ad-hoc code",
+          "merged_at": "2026-12-15T07:03:36Z"
+        },
+        {
+          "url": "https://github.com/ROCm/mori/pull/1204",
+          "title": "feat(governance): add governance model, maintainers list and CODEOWNERS",
+          "merged_at": "2026-12-15T06:16:24Z"
+        },
+        {
+          "url": "https://github.com/ROCm/mori/pull/1150",
+          "title": "chore(umbp): remove the unrun benches and the backend-agnostic refactor plan",
+          "merged_at": "2026-12-15T04:23:38Z"
+        },
+        {
+          "url": "https://github.com/ROCm/mori/pull/1223",
+          "title": "ci(claude-review): every review comment starts with its level",
+          "merged_at": "2026-12-15T02:35:03Z"
+        }
+      ]
+    },
+    {
+      "source_group": "ROCm/aiter",
+      "entry": "https://github.com/ROCm/aiter",
+      "window": "2026-12-11T08:00:00+08:00/2026-12-18T08:00:00+08:00",
+      "method": "窗口 merged PR 查询，通用结果20/30/60上限；主要推理栈另查全窗口V4.1至多50项",
+      "result": "返回候选，按技术贡献筛选",
+      "candidates": [
+        {
+          "url": "https://github.com/ROCm/aiter/pull/4708",
+          "title": "[JIT] feat: Support LoongArch64, LoongArch64 not support CodeModel=Large",
+          "merged_at": "2026-12-17T23:51:10Z"
+        },
+        {
+          "url": "https://github.com/ROCm/aiter/pull/9505",
+          "title": "[FlyDSL] [JIT] [Perf] Reduce eager FP8 GEMM and per-token quant dispatch overhead",
+          "merged_at": "2026-12-17T18:18:16Z"
+        },
+        {
+          "url": "https://github.com/ROCm/aiter/pull/9549",
+          "title": "[FlyDSL] [Feature] Add a public `uses_fly_ar` flag to the QuickAllReduce dispatcher",
+          "merged_at": "2026-12-17T16:09:22Z"
+        },
+        {
+          "url": "https://github.com/ROCm/aiter/pull/3200",
+          "title": "[ASM] hsa/codegen: guard pd.set_option for unsupported pandas versions",
+          "merged_at": "2026-12-17T16:09:15Z"
+        },
+        {
+          "url": "https://github.com/ROCm/aiter/pull/9559",
+          "title": "[FlyDSL] MegaMoEV2: EP8 DeepSeek-R1 (A4W4) / V3 (A8W4) on the fused routes",
+          "merged_at": "2026-12-17T14:23:55Z"
+        },
+        {
+          "url": "https://github.com/ROCm/aiter/pull/9391",
+          "title": "[FlyDSL] [Bugfix] Fix a hang in the exact one-shot all-reduce: wait for every wave before storing the block's color",
+          "merged_at": "2026-12-17T14:09:32Z"
+        },
+        {
+          "url": "https://github.com/ROCm/aiter/pull/7741",
+          "title": "[JIT] [fix] Treat runtime GPU architecture as a compile-time constant under torch.compile",
+          "merged_at": "2026-12-17T14:09:16Z"
+        },
+        {
+          "url": "https://github.com/ROCm/aiter/pull/9826",
+          "title": "[FlyDSL] sqrtsoftplus_topk: optional expert placement, physical slot ids and load record in the same launch",
+          "merged_at": "2026-12-17T14:05:09Z"
+        },
+        {
+          "url": "https://github.com/ROCm/aiter/pull/9830",
+          "title": "[MoE] moev2: the power lock test records a publication while the lock is held (not graduated)",
+          "merged_at": "2026-12-17T13:37:34Z"
+        },
+        {
+          "url": "https://github.com/ROCm/aiter/pull/9395",
+          "title": "[CI] [Build] Pin FlyDSL to 0.6.0",
+          "merged_at": "2026-12-17T12:41:52Z"
+        },
+        {
+          "url": "https://github.com/ROCm/aiter/pull/9861",
+          "title": "[CI] ci: ignore non-Aiter label events in Aiter Test",
+          "merged_at": "2026-12-17T10:53:37Z"
+        },
+        {
+          "url": "https://github.com/ROCm/aiter/pull/9851",
+          "title": "[CI] ci: run multi-GPU tests for multigpu path changes",
+          "merged_at": "2026-12-17T08:41:10Z"
+        },
+        {
+          "url": "https://github.com/ROCm/aiter/pull/9845",
+          "title": "[CI] Catch stale MoEv2 tables in required pre-checks",
+          "merged_at": "2026-12-17T08:39:51Z"
+        },
+        {
+          "url": "https://github.com/ROCm/aiter/pull/9833",
+          "title": "[MoE] moev2 PR6: coverage of legacy calls, triage, ports, activation clamp as a capability (not graduated)",
+          "merged_at": "2026-12-17T07:03:23Z"
+        },
+        {
+          "url": "https://github.com/ROCm/aiter/pull/9193",
+          "title": "[FlyDSL] Support native Int64 addressing in MXFP8 8-wave GEMM",
+          "merged_at": "2026-12-17T07:02:46Z"
+        },
+        {
+          "url": "https://github.com/ROCm/aiter/pull/9750",
+          "title": "[HIP] [Bugfix] NVFP4 MoE stage 1: work around a clang 24 codegen issue (wrong rows)",
+          "merged_at": "2026-12-16T07:10:05Z"
+        },
+        {
+          "url": "https://github.com/ROCm/aiter/pull/9839",
+          "title": "Restore the default timeout after the MoE combine reduce-scatter check",
+          "merged_at": "2026-12-17T06:37:10Z"
+        },
+        {
+          "url": "https://github.com/ROCm/aiter/pull/9134",
+          "title": "[Feature] custom all-reduce: set_custom_all_reduce_recapture() so CUDA graphs can be re-captured without leaking",
+          "merged_at": "2026-12-17T06:35:30Z"
+        },
+        {
+          "url": "https://github.com/ROCm/aiter/pull/9320",
+          "title": "[MoE] fused_moe_run_stage2: per-slot output and replaced operands behind the MXMOE front-end's v2 GEMM2",
+          "merged_at": "2026-12-17T06:14:06Z"
+        },
+        {
+          "url": "https://github.com/ROCm/aiter/pull/8283",
+          "title": "[HIP] [OPUS] Add opus gfx950 blockscale_mxfp8 nn/tt/tn layout gemm",
+          "merged_at": "2026-12-17T05:50:41Z"
+        }
+      ]
+    },
+    {
+      "source_group": "LMCache/LMCache",
+      "entry": "https://github.com/LMCache/LMCache",
+      "window": "2026-12-11T08:00:00+08:00/2026-12-18T08:00:00+08:00",
+      "method": "窗口 merged PR 查询，通用结果20/30/60上限；主要推理栈另查全窗口V4.1至多50项",
+      "result": "返回候选，按技术贡献筛选",
+      "candidates": [
+        {
+          "url": "https://github.com/LMCache/LMCache/pull/7538",
+          "title": "[Refactor] Remove the staging-object quarantine from L1 and the P2P adapter",
+          "merged_at": "2026-12-17T23:29:59Z"
+        },
+        {
+          "url": "https://github.com/LMCache/LMCache/pull/7546",
+          "title": "[Core] Add prefetch completion callbacks and remove wait_prefetch_status",
+          "merged_at": "2026-12-17T23:09:14Z"
+        },
+        {
+          "url": "https://github.com/LMCache/LMCache/pull/7540",
+          "title": "[Core] Add 2D lookup-and-lock to the L2 adapter interface",
+          "merged_at": "2026-12-17T23:00:16Z"
+        },
+        {
+          "url": "https://github.com/LMCache/LMCache/pull/7535",
+          "title": "[Refactor] Rename StorageManager.finish_read_prefetched to finish_read",
+          "merged_at": "2026-12-17T22:46:49Z"
+        },
+        {
+          "url": "https://github.com/LMCache/LMCache/pull/7524",
+          "title": "[Docs] Usage telemetry declaration",
+          "merged_at": "2026-12-17T01:29:31Z"
+        },
+        {
+          "url": "https://github.com/LMCache/LMCache/pull/7539",
+          "title": "[Refactor] Add the L1ManagerId type for L1 owner mappings",
+          "merged_at": "2026-12-17T21:58:30Z"
+        },
+        {
+          "url": "https://github.com/LMCache/LMCache/pull/7534",
+          "title": "[Refactor] Make internal StorageManager and controller members private",
+          "merged_at": "2026-12-17T21:36:25Z"
+        },
+        {
+          "url": "https://github.com/LMCache/LMCache/pull/7579",
+          "title": "[CI] Read live PR labels in the frozen-interface guard",
+          "merged_at": "2026-12-17T20:56:13Z"
+        },
+        {
+          "url": "https://github.com/LMCache/LMCache/pull/7578",
+          "title": "[Refactor] Replace lmcache_deprecate with deprecated_interface",
+          "merged_at": "2026-12-17T20:13:36Z"
+        },
+        {
+          "url": "https://github.com/LMCache/LMCache/pull/7577",
+          "title": "[CI] Add frozen-interface annotation and snapshot check",
+          "merged_at": "2026-12-17T19:28:17Z"
+        },
+        {
+          "url": "https://github.com/LMCache/LMCache/pull/7576",
+          "title": "[Docs] Add the interface stability rule for agents and reviewers",
+          "merged_at": "2026-12-17T18:47:40Z"
+        },
+        {
+          "url": "https://github.com/LMCache/LMCache/pull/7336",
+          "title": "[CI][Ascend][Buildkite] add the Ascend 910B CI lane and make it green",
+          "merged_at": "2026-12-17T15:14:25Z"
+        },
+        {
+          "url": "https://github.com/LMCache/LMCache/pull/7537",
+          "title": "[MP][vLLM] Save the recurrent state a shared prefix lacks in LMCache",
+          "merged_at": "2026-12-17T13:00:36Z"
+        },
+        {
+          "url": "https://github.com/LMCache/LMCache/pull/7484",
+          "title": "[Bugfix][MP][Blend] Re-RoPE a packed fp8_ds_mla latent",
+          "merged_at": "2026-12-17T10:01:46Z"
+        },
+        {
+          "url": "https://github.com/LMCache/LMCache/pull/7260",
+          "title": "[Bugfix][MP][NIXL] Wait for an in-flight dynamic store before skipping its key",
+          "merged_at": "2026-12-17T09:46:48Z"
+        },
+        {
+          "url": "https://github.com/LMCache/LMCache/pull/7502",
+          "title": "[Bugfix][MP] Unblock MockL2Adapter.close during loop startup",
+          "merged_at": "2026-12-17T09:03:17Z"
+        },
+        {
+          "url": "https://github.com/LMCache/LMCache/pull/7485",
+          "title": "[Fix][MP][vLLM] Ping from registration when vLLM has no readiness hook",
+          "merged_at": "2026-12-17T09:00:25Z"
+        },
+        {
+          "url": "https://github.com/LMCache/LMCache/pull/7531",
+          "title": "[SGLang] Report advisory FULL cache hits in the existing prefetch status RPC",
+          "merged_at": "2026-12-17T07:33:57Z"
+        },
+        {
+          "url": "https://github.com/LMCache/LMCache/pull/7293",
+          "title": "[Misc] Use the full --l1-size-gb flag in the observability example",
+          "merged_at": "2026-12-17T07:31:53Z"
+        },
+        {
+          "url": "https://github.com/LMCache/LMCache/pull/7235",
+          "title": "[Bugfix][MP] Skip locked keys in NativeConnectorL2Adapter.delete",
+          "merged_at": "2026-12-17T07:16:56Z"
+        }
+      ]
+    },
+    {
+      "source_group": "ai-dynamo/dynamo",
+      "entry": "https://github.com/ai-dynamo/dynamo",
+      "window": "2026-12-11T08:00:00+08:00/2026-12-18T08:00:00+08:00",
+      "method": "窗口 merged PR 查询，通用结果20/30/60上限；主要推理栈另查全窗口V4.1至多50项",
+      "result": "返回候选，按技术贡献筛选",
+      "candidates": [
+        {
+          "url": "https://github.com/ai-dynamo/dynamo/pull/21141",
+          "title": "fix(operator): leave NIXL telemetry capture to the engine by default",
+          "merged_at": "2026-12-17T23:44:26Z"
+        },
+        {
+          "url": "https://github.com/ai-dynamo/dynamo/pull/21068",
+          "title": "fix(pool-relay): preserve shared frontend load during worker rollouts",
+          "merged_at": "2026-12-17T23:43:23Z"
+        },
+        {
+          "url": "https://github.com/ai-dynamo/dynamo/pull/19843",
+          "title": "feat(runtime): add a shared HTTP, TCP and gRPC size setting",
+          "merged_at": "2026-12-17T22:53:17Z"
+        },
+        {
+          "url": "https://github.com/ai-dynamo/dynamo/pull/20190",
+          "title": "fix(runtime): reject requests over the worker's TCP size limit instead of hanging",
+          "merged_at": "2026-12-17T22:47:25Z"
+        },
+        {
+          "url": "https://github.com/ai-dynamo/dynamo/pull/21145",
+          "title": "perf(frontend): stop holding duplicate copies of inline media per request",
+          "merged_at": "2026-12-17T22:21:32Z"
+        },
+        {
+          "url": "https://github.com/ai-dynamo/dynamo/pull/20641",
+          "title": "feat(triton): pass request controls to models that declare them",
+          "merged_at": "2026-12-17T21:42:38Z"
+        },
+        {
+          "url": "https://github.com/ai-dynamo/dynamo/pull/20890",
+          "title": "fix(mm-routing): give Nemotron delimiter blocks the image hash",
+          "merged_at": "2026-12-17T21:40:16Z"
+        },
+        {
+          "url": "https://github.com/ai-dynamo/dynamo/pull/17560",
+          "title": "feat(helm): scrape sidecar engine metrics via the dynamo-worker PodMonitor",
+          "merged_at": "2026-12-17T21:32:12Z"
+        },
+        {
+          "url": "https://github.com/ai-dynamo/dynamo/pull/20938",
+          "title": "fix(batch): stream recovered result files",
+          "merged_at": "2026-12-17T21:31:53Z"
+        },
+        {
+          "url": "https://github.com/ai-dynamo/dynamo/pull/19485",
+          "title": "feat(router): expose partial decode progress to custom pickers",
+          "merged_at": "2026-12-17T21:26:17Z"
+        },
+        {
+          "url": "https://github.com/ai-dynamo/dynamo/pull/21148",
+          "title": "build(deps): [release/1.8.0] use AISim 0.15.0 from PyPI and crates.io",
+          "merged_at": "2026-12-17T20:46:26Z"
+        },
+        {
+          "url": "https://github.com/ai-dynamo/dynamo/pull/21100",
+          "title": "fix(container): [cherry-pick 1.8.0] install missing AISim dependencies in runtime images (#20431)",
+          "merged_at": "2026-12-17T20:40:00Z"
+        },
+        {
+          "url": "https://github.com/ai-dynamo/dynamo/pull/21067",
+          "title": "fix(sglang): resolve FPM settings after plugin and GMS setup",
+          "merged_at": "2026-12-17T20:27:18Z"
+        },
+        {
+          "url": "https://github.com/ai-dynamo/dynamo/pull/20384",
+          "title": "fix(frontend): return a JSON 404 when an inference endpoint is disabled",
+          "merged_at": "2026-12-17T19:14:18Z"
+        },
+        {
+          "url": "https://github.com/ai-dynamo/dynamo/pull/20924",
+          "title": "feat(router): balance sticky min-load sessions by bound session count",
+          "merged_at": "2026-12-17T18:56:10Z"
+        },
+        {
+          "url": "https://github.com/ai-dynamo/dynamo/pull/21078",
+          "title": "fix(container): [cherry-pick 1.8.0] drop termplotlib, easydict and portalocker 1.7.1 from the SGLang runtime image (#21077)",
+          "merged_at": "2026-12-17T18:44:07Z"
+        },
+        {
+          "url": "https://github.com/ai-dynamo/dynamo/pull/21102",
+          "title": "fix(ft-controller): keep the escalation reason out of --escalate-cmd shell code",
+          "merged_at": "2026-12-17T17:46:39Z"
+        },
+        {
+          "url": "https://github.com/ai-dynamo/dynamo/pull/20843",
+          "title": "fix(sglang): stop DFlash draft workers crashing on the first request with SGLang 1.0.0",
+          "merged_at": "2026-12-17T17:30:41Z"
+        },
+        {
+          "url": "https://github.com/ai-dynamo/dynamo/pull/21055",
+          "title": "ci: cancel superseded Fern Docs PR preview runs",
+          "merged_at": "2026-12-17T16:51:40Z"
+        },
+        {
+          "url": "https://github.com/ai-dynamo/dynamo/pull/21051",
+          "title": "ci: run request-plane admission-rank tests in the parallel CPU job",
+          "merged_at": "2026-12-17T16:51:00Z"
+        }
+      ]
+    },
+    {
+      "source_group": "IST-DASLab/marlin",
+      "entry": "https://github.com/IST-DASLab/marlin",
+      "window": "2026-12-11T08:00:00+08:00/2026-12-18T08:00:00+08:00",
+      "method": "窗口 merged PR 查询，通用结果20/30/60上限；主要推理栈另查全窗口V4.1至多50项",
+      "result": "未命中可用PR；不代表无更新",
+      "candidates": []
+    },
+    {
+      "source_group": "ggml-org/llama.cpp",
+      "entry": "https://github.com/ggml-org/llama.cpp",
+      "window": "2026-12-11T08:00:00+08:00/2026-12-18T08:00:00+08:00",
+      "method": "窗口 merged PR 查询，通用结果20/30/60上限；主要推理栈另查全窗口V4.1至多50项",
+      "result": "返回候选，按技术贡献筛选",
+      "candidates": [
+        {
+          "url": "https://github.com/ggml-org/llama.cpp/pull/35037",
+          "title": "model : read EXAONE 4 sliding window from GGUF",
+          "merged_at": "2026-12-17T22:01:10Z"
+        },
+        {
+          "url": "https://github.com/ggml-org/llama.cpp/pull/35033",
+          "title": "codeowners : refresh teams and maintainer PRs link",
+          "merged_at": "2026-12-17T19:40:09Z"
+        },
+        {
+          "url": "https://github.com/ggml-org/llama.cpp/pull/35028",
+          "title": "model : add Mistral NemoChonk Nano and Flash support",
+          "merged_at": "2026-12-17T22:02:16Z"
+        },
+        {
+          "url": "https://github.com/ggml-org/llama.cpp/pull/35002",
+          "title": "ci : make CUDA and Metal server jobs use more workers",
+          "merged_at": "2026-12-17T12:44:01Z"
+        },
+        {
+          "url": "https://github.com/ggml-org/llama.cpp/pull/35001",
+          "title": "model: merge qkv_gate and ssm_beta_alpha for qwen35moe as well",
+          "merged_at": "2026-12-17T16:13:38Z"
+        },
+        {
+          "url": "https://github.com/ggml-org/llama.cpp/pull/34995",
+          "title": "jinja : fix `in` operator when the left side is an array",
+          "merged_at": "2026-12-17T13:01:03Z"
+        },
+        {
+          "url": "https://github.com/ggml-org/llama.cpp/pull/34993",
+          "title": "mtmd : fix crash on very short voice clips (qwen3tts)",
+          "merged_at": "2026-12-17T12:17:34Z"
+        },
+        {
+          "url": "https://github.com/ggml-org/llama.cpp/pull/34989",
+          "title": "ci : drop debug builds from ci/run.sh",
+          "merged_at": "2026-12-17T10:30:02Z"
+        },
+        {
+          "url": "https://github.com/ggml-org/llama.cpp/pull/34988",
+          "title": "vulkan: compile shaderc with optimizations even in a debug build to avoid CI slowdown",
+          "merged_at": "2026-12-17T10:24:12Z"
+        },
+        {
+          "url": "https://github.com/ggml-org/llama.cpp/pull/34985",
+          "title": "metal : touching memory ranges do not intersect",
+          "merged_at": "2026-12-17T09:03:26Z"
+        },
+        {
+          "url": "https://github.com/ggml-org/llama.cpp/pull/34980",
+          "title": "convert: download chat_template.jinja for --remote models",
+          "merged_at": "2026-12-17T13:38:37Z"
+        },
+        {
+          "url": "https://github.com/ggml-org/llama.cpp/pull/34975",
+          "title": "ci : fix workspace ownership after HIP quality check",
+          "merged_at": "2026-12-17T18:09:02Z"
+        },
+        {
+          "url": "https://github.com/ggml-org/llama.cpp/pull/34973",
+          "title": "MOE-Cache: Enable Gate/Up/Swiglu fusion",
+          "merged_at": "2026-12-17T07:47:20Z"
+        },
+        {
+          "url": "https://github.com/ggml-org/llama.cpp/pull/34964",
+          "title": "llama : size the k-pool reserve of a unified KV cache by its stream count",
+          "merged_at": "2026-12-17T12:27:56Z"
+        },
+        {
+          "url": "https://github.com/ggml-org/llama.cpp/pull/34962",
+          "title": "CUDA: use the tile kernel for DKQ=576 FA with a separate V",
+          "merged_at": "2026-12-17T11:41:39Z"
+        },
+        {
+          "url": "https://github.com/ggml-org/llama.cpp/pull/34957",
+          "title": "ggml-cpu : ignore skipped nodes in ggml_graph_plan",
+          "merged_at": "2026-12-17T07:19:25Z"
+        },
+        {
+          "url": "https://github.com/ggml-org/llama.cpp/pull/34952",
+          "title": "mtmd : fix reallocs on very thin images (minicpm-v, nemotron omni, lfm2)",
+          "merged_at": "2026-12-16T23:11:44Z"
+        },
+        {
+          "url": "https://github.com/ggml-org/llama.cpp/pull/34947",
+          "title": "mtmd : fix remaining reallocs (kimi k2.5/k3.1, granite4 vision, deepseek-ocr)",
+          "merged_at": "2026-12-16T21:37:37Z"
+        },
+        {
+          "url": "https://github.com/ggml-org/llama.cpp/pull/34927",
+          "title": "chat : respect string tool arguments in the autoparser",
+          "merged_at": "2026-12-17T19:55:36Z"
+        },
+        {
+          "url": "https://github.com/ggml-org/llama.cpp/pull/34924",
+          "title": "ui: lighter settings and search: advanced sections for models, data and tabs",
+          "merged_at": "2026-12-16T21:39:41Z"
+        },
+        {
+          "url": "https://github.com/ggml-org/llama.cpp/pull/34916",
+          "title": "qwen4exp : reject PLE metadata with overlapping head ranges",
+          "merged_at": "2026-12-17T23:58:36Z"
+        },
+        {
+          "url": "https://github.com/ggml-org/llama.cpp/pull/34911",
+          "title": "moe-cache : bind the cached experts of each device separately",
+          "merged_at": "2026-12-16T15:07:56Z"
+        },
+        {
+          "url": "https://github.com/ggml-org/llama.cpp/pull/34908",
+          "title": "server: Fix CI/build, stringop-overflow warning in d1_number_groups",
+          "merged_at": "2026-12-16T13:37:36Z"
+        },
+        {
+          "url": "https://github.com/ggml-org/llama.cpp/pull/34907",
+          "title": "tests: read the disk cache log as UTF-8 and order the files",
+          "merged_at": "2026-12-16T13:39:31Z"
+        },
+        {
+          "url": "https://github.com/ggml-org/llama.cpp/pull/34898",
+          "title": "ggml-alloc : don't insert zero-size blocks into the free list",
+          "merged_at": "2026-12-17T07:33:05Z"
+        },
+        {
+          "url": "https://github.com/ggml-org/llama.cpp/pull/34896",
+          "title": "cuda, ggml : fix compiler warnings",
+          "merged_at": "2026-12-17T13:12:00Z"
+        },
+        {
+          "url": "https://github.com/ggml-org/llama.cpp/pull/34894",
+          "title": "llama.cpp : bump version to 1.2.0",
+          "merged_at": "2026-12-16T10:23:07Z"
+        },
+        {
+          "url": "https://github.com/ggml-org/llama.cpp/pull/34892",
+          "title": "sync : ggml",
+          "merged_at": "2026-12-16T10:03:31Z"
+        },
+        {
+          "url": "https://github.com/ggml-org/llama.cpp/pull/34883",
+          "title": "CUDA: keep the Inkling 2 depth mix fusion independent of the tensor layout",
+          "merged_at": "2026-12-16T14:16:09Z"
+        },
+        {
+          "url": "https://github.com/ggml-org/llama.cpp/pull/34881",
+          "title": "ui: roomier sidebar with rows, groups and rail keys on one set of sizes",
+          "merged_at": "2026-12-16T09:35:34Z"
+        }
+      ]
+    },
+    {
+      "source_group": "THUDM/slime",
+      "entry": "https://github.com/THUDM/slime",
+      "window": "2026-12-11T08:00:00+08:00/2026-12-18T08:00:00+08:00",
+      "method": "窗口 merged PR 查询，通用结果20/30/60上限；主要推理栈另查全窗口V4.1至多50项",
+      "result": "未命中可用PR；不代表无更新",
+      "candidates": []
+    },
+    {
+      "source_group": "NVIDIA",
+      "entry": "https://developer.nvidia.com/blog/",
+      "window": "2026-12-11T08:00:00+08:00/2026-12-18T08:00:00+08:00",
+      "result": "检索Rubin、FP4、structured/elementwise 2:4、adaptive/dynamic compression；命中旧架构资料，新增采用框架实现"
+    },
+    {
+      "source_group": "AMD",
+      "entry": "https://rocm.blogs.amd.com/",
+      "window": "2026-12-11T08:00:00+08:00/2026-12-18T08:00:00+08:00",
+      "result": "入选Strix Halo官方新文章及MoRI"
+    },
+    {
+      "source_group": "Ascend",
+      "entry": "https://cann.csdn.net/",
+      "window": "2026-12-11T08:00:00+08:00/2026-12-18T08:00:00+08:00",
+      "result": "入选12月11日950超节点训练文章"
+    },
+    {
+      "source_group": "Intel",
+      "entry": "https://www.intel.com/",
+      "window": "2026-12-11T08:00:00+08:00/2026-12-18T08:00:00+08:00",
+      "result": "官方博客入窗证据不足，采用vLLM DeepKLOX实现"
+    },
+    {
+      "source_group": "papers",
+      "entry": "https://arxiv.org/",
+      "window": "2026-12-11T08:00:00+08:00/2026-12-18T08:00:00+08:00",
+      "result": "检索低比特训练/PTQ；入选SALTQ"
+    },
+    {
+      "source_group": "DeepSeek",
+      "entry": "https://api-docs.deepseek.com/news/news261214/",
+      "window": "2026-12-11T08:00:00+08:00/2026-12-18T08:00:00+08:00",
+      "result": "V4.1 Flash 1214公告；未混用V4 Pro或1017结果"
+    }
+  ],
+  "research_supplement_20261218": {
+    "audit_path": "C:\\Users\\qigua\\.codex\\automations\\automation\\payload-20261218.json",
+    "dedup": "核对最近六期总览、上一期训练正文和162个历史主题；七项补录已发布，不重报",
+    "focus_queries": [
+      "DeepSeek-V4.1",
+      "DeepSeek V4.1",
+      "DSV4.1",
+      "dsv41",
+      "DSpark",
+      "Engram",
+      "mHC",
+      "Rubin",
+      "SM107",
+      "structured/elementwise 2:4 sparsity",
+      "adaptive/dynamic compression"
+    ],
+    "cutoff_note": "FlashInfer #10974 merged 2026-12-17T23:59:02Z，入窗；本地事件日期为12月18日",
+    "experiments": "未运行硬件实验"
   }
 }
